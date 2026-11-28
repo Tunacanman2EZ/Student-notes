@@ -129,6 +129,25 @@ check("search never changes notes", () => {
   searchNotes(lib, "401 who");
   assert.equal(JSON.stringify(lib), before);
 });
+// Search 2
+const { stem, sections } = require("../js/core/search.js");
+const lib2 = [
+  { id: "m", className: "BE105", topic: "Unit 2 · Lesson 5", title: "Set up migrations", text: "flask db upgrade",
+    refined: "IN PLAIN WORDS\nA migration changes tables.\n\nKEY IDEAS\n1. Alembic writes upgrade()\n\nCORRECTION\n1. The bad migration dropped the user table." },
+  { id: "t", className: "BE106", topic: "Unit 2 · Lesson 6", title: "Token expiry", text: "TOKEN_EXPIRED came back", refined: "KEY POINTS\nLog in again for a fresh token." },
+  { id: "l", className: "BE104", topic: "Week 9 · Lesson 2", title: "Issuing a token on login", text: "the latest version", refined: "" },
+];
+check("word forms share a root", () => assert.deepEqual(["migrate", "migration", "migrations", "migrated"].map(stem), ["migrat", "migrat", "migrat", "migrat"]));
+check("any form finds the others", () => assert.equal(searchNotes(lib2, "migrated")[0].note.id, "m"));
+check("a one-letter slip is forgiven", () => assert.equal(searchNotes(lib2, "migartion")[0].note.id, "m"));
+check("'logs in' finds 'login'", () => assert.ok(searchNotes(lib2, "logs in token").some(r => r.note.id === "l")));
+check("whole words only: 'test' doesn't find 'latest'", () => assert.equal(searchNotes(lib2, "test").length, 0));
+check("little words are skipped in a question", () => assert.equal(searchNotes(lib2, "why did the migration drop the table")[0].note.id, "m"));
+check("a long question needs most words, not all", () => assert.equal(searchNotes(lib2, "bad migration dropped my whole user table yesterday")[0].note.id, "m"));
+check("result names the section that matched", () => assert.equal(searchNotes(lib2, "dropped user table")[0].section, "CORRECTION"));
+check("phrases in quotes must appear exactly", () => assert.equal(searchNotes(lib2, '"user table" token').length, 0));
+check("highlight words include the real forms", () => assert.ok(searchNotes(lib2, "migrate")[0].matched.includes("migrations")));
+check("sections split at capital headings", () => assert.deepEqual(sections(lib2[0]).map(s => s.label), ["IN PLAIN WORDS", "KEY IDEAS", "CORRECTION", "Original"]));
 check("snippet skips section labels", () => assert.ok(!makeSnippet("IN PLAIN WORDS\nscrypt is slow", ["scrypt"]).includes("IN PLAIN")));
 // Real data: searching your notes works on every class
 const every = fs.readdirSync(classDir).filter(f => f.endsWith(".json"))

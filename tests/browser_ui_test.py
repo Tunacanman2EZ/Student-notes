@@ -23,7 +23,7 @@ with sync_playwright() as p:
     opts = pg.locator('#class-filter option').all_inner_texts()
     ok("dropdown: All classes + every class, newest first", opts[0] == f"All classes ({TOTAL})" and opts[1].startswith("DEMO101"), opts[:3])
     # search
-    pg.fill('#search', 'plain words'); wait(pg)
+    pg.fill('#search', 'review'); wait(pg)   # a word in both example classes (section labels like IN PLAIN WORDS aren't searched)
     n401 = pg.locator('.note').count()
     ok("search narrows the list", 0 < n401 < TOTAL, pg.inner_text('#result-count'))
     ok("count says 'N of total'", pg.inner_text('#result-count') == f"{n401} of {TOTAL} notes")

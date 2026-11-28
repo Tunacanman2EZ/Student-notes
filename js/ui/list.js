@@ -6,7 +6,7 @@
 
 const MAX_AUTO_OPEN = 3;   // searching finds 3 or fewer notes? open them right away
 
-function noteCard(note, { terms = [], snippet = "", where = null, open = false } = {}) {
+function noteCard(note, { terms = [], snippet = "", where = null, section = null, open = false } = {}) {
   const box = document.createElement("div");
   box.className = "note";
   box.dataset.id = note.id;
@@ -36,7 +36,13 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
   if (snippet) {
     const s = document.createElement("div");
     s.className = "snippet";
-    s.textContent = snippet;
+    if (section) {   // which part of the note matched: "CORRECTION", "KEY IDEAS"...
+      const tag = document.createElement("span");
+      tag.className = "snippet-section";
+      tag.textContent = section.charAt(0) + section.slice(1).toLowerCase();
+      s.append(tag, " ");
+    }
+    s.append(snippet);
     left.append(s);
   }
   head.append(arrow, left);
@@ -112,6 +118,26 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     show(note.refined && where !== "original" ? "refined" : "original");
   }
 
+  // Opened by a click while searching: scroll to the first highlight in the part that matched best.
+  function jumpToMatch() {
+    const body = inside && inside.querySelector(".note-text");
+    if (!body) return;
+    const marks = [...body.querySelectorAll("mark")];
+    if (!marks.length) return;
+    let target = marks[0];
+    if (section) {
+      const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        if (walker.currentNode.nodeValue.split("\n").some(l => l.trim() === section)) {
+          const head = walker.currentNode;
+          target = marks.find(m => head.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING) || target;
+          break;
+        }
+      }
+    }
+    target.scrollIntoView({ block: "center" });
+  }
+
   function setOpen(yes) {
     if (yes && !inside) build();
     if (inside) inside.hidden = !yes;
@@ -119,10 +145,23 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     arrow.textContent = yes ? "▾" : "▸";
     head.setAttribute("aria-expanded", String(yes));
   }
-  head.addEventListener("click", () => setOpen(!box.classList.contains("open")));
+  head.addEventListener("click", () => {
+    const opening = !box.classList.contains("open");
+    setOpen(opening);
+    if (opening && terms.length) jumpToMatch();
+  });
   box.setOpen = setOpen;   // so "Open all" / "Close all" can reach it
   if (open) setOpen(true);
   return box;
+}
+
+// The first search counts every word in every note (about a second with 500+ notes).
+// Do that quietly once the page is idle, so your first real search is instant.
+let searchWarm = false;
+function warmUpSearch() {
+  if (searchWarm || !App.notes.length) return;
+  searchWarm = true;
+  (window.requestIdleCallback || (f => setTimeout(f, 300)))(() => searchNotes(App.notes, "warm"));
 }
 
 // ---- the toolbar: search box + class dropdown ----
@@ -220,7 +259,9 @@ function renderList(skipList = false) {
   }
 
   const open = terms.length > 0 && results.length <= MAX_AUTO_OPEN;
-  for (const r of results) list.append(noteCard(r.note, { terms, snippet: r.snippet, where: r.where, open }));
+  // Highlight the words that really matched (migration, migrated...), not only what you typed.
+  for (const r of results) list.append(noteCard(r.note, { terms: r.matched && r.matched.length ? r.matched : terms, snippet: r.snippet, where: r.where, section: r.section, open }));
+  warmUpSearch();
 
   const total = View.className ? App.notes.filter(n => n.className === View.className).length : App.notes.length;
   $("result-count").textContent = terms.length ? `${results.length} of ${total} notes` : `${total} notes`;

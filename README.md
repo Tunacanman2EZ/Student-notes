@@ -14,7 +14,9 @@ Open the app's page (or download this repo and double-click `index.html`), then:
 2. **＋ Add notes**: paste a whole class. It's split into one note per lesson automatically.
    Or use **Backup → Load a file** to load a notes file.
    Want to try it first? Load the files in `examples/`, a small made-up course.
-3. **Search** at the top (press **/**), or pick a class from the dropdown.
+3. **Search** at the top (press **/**), or pick a class from the dropdown. Type a few words or a whole
+   question. Any form of a word works (migrate, migration), one typo is forgiven, and each result says
+   which part of the note matched.
 4. **Study a week:** in the sidebar, open a class and click a week. Each lesson shows its short summary,
    and you tick it off when you've studied it.
 5. **Open a lesson:** a note with a link shows a button. **Open lesson** goes to the lesson on your school's site,
@@ -42,7 +44,9 @@ Plain HTML, CSS and JavaScript, with no server and no installs, in 3 layers:
 - `tools/check-contributions.js` + `.github/workflows/check-contributions.yml`: the safety check on every shared file
 - `tools/build-library.js` + `.github/workflows/pages.yml`: publishes the app and builds the library (class → lesson → versions)
 
-`dev-notes/` explains every step in plain words.
+`dev-notes/` explains every step in plain words. `docs/DECISIONS.md` explains **why** each big choice
+was made, and logs every real bug: what we saw, the cause, and the fix.
+- `tools/search_eval.js`: the search scoreboard (old search against new on a list of questions)
 
 ## Tests
 - `node tests/run.js`: the logic checks

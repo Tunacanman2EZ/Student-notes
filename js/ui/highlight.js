@@ -6,7 +6,10 @@ function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 
 function highlightTerms(root, terms) {
   if (!terms.length) return;
-  const re = new RegExp(terms.map(escapeRegex).join("|"), "gi");
+  // Whole words only, so "id" lights up "id" but not the middle of "valid". Longest first, so
+  // "migrations" wins over "migration" where both fit.
+  const sorted = [...terms].sort((a, b) => b.length - a.length);
+  const re = new RegExp("(?<![a-z0-9_])(?:" + sorted.map(escapeRegex).join("|") + ")(?![a-z0-9_])", "gi");
   // Collect the text pieces first (changing them while walking would confuse the walker).
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: n => n.parentElement.closest("button:not(.note-head), .code-head, mark") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
