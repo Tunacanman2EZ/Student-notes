@@ -88,7 +88,7 @@ function shareCheck(note) {
   if (!(note.refined || note.text || "").trim()) return { allowed: false, reason: "Empty" };
   if (isLessonChat(note)) return { allowed: false, reason: "Lesson chats are never shared" };
   const secret = findSecrets(note.refined || note.text)[0];
-  if (secret) return { allowed: false, reason: `Has ${secret.what}: remove it first` };
+  if (secret) return { allowed: false, reason: `Has ${secret.what}: move it to a 📝 Sticky note (never shared), then share` };
   return { allowed: true, ticked: true, warning: "" };
 }
 

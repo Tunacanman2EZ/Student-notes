@@ -98,7 +98,7 @@ function checkRefined(raw) {
   }
   const refuse = problem => ({ ok: false, text, problem, hidden: 0 });
   const secret = Rules.findSecrets(text)[0];
-  if (secret) return refuse(`The answer has ${secret.what}, which isn't allowed: "${secret.line}". Delete it (or use a placeholder like <password>), then save again.`);
+  if (secret) return refuse(`The answer has ${secret.what}, which isn't allowed: "${secret.line}". Delete it (or use a placeholder like <password>), then save again. Need to keep it? Put it in a 📝 Sticky note: stickies are never shared.`);
   const chat = text.match(CHAT_LINE);
   if (chat) return refuse(`The answer has a chat line ("${chat[0].trim()} ..."). Notes can't contain the lesson chat. Delete those lines, then save again.`);
   if (TUTOR_WORDS.test(text)) return refuse("The answer has the tutor's own words. Ask the AI to write the ideas in its own words.");
