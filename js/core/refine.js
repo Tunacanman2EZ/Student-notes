@@ -121,6 +121,45 @@ function splitAnswer(raw, count) {
   return out;
 }
 
+// ---------- "Notes from an AI": the AI writes the class name, lesson titles and dates too ----------
+// So the Class, Topic and Date boxes aren't needed: the app reads them from the answer.
+const AI_HEADER = `Put this header at the very top, on its own line (use the class name from my notes):
+CLASS: PY101: Introduction to Python
+
+Then start every lesson with its own line, in order, with the lesson's date if my notes have one:
+===== LESSON 1: Variables (2026-11-03) =====
+===== LESSON 2: Loops =====`;
+
+function aiImportPrompt() {
+  return `Turn my class notes below into clear study notes for my notes app.\n\n${AI_HEADER}\n\nUnder each lesson line, write that lesson's notes. ${LAYOUT}\n\n${RULES}\n\nMY NOTES\n\n(paste your notes here, then send)\n`;
+}
+
+const CLASS_LINE = /^[\s#*_>]*CLASS\s*:\s*(.+?)[\s*_]*$/im;
+const LESSON_MARK = /^[#*\s]*=+\s*LESSON\s+(\d+)\b\s*:?\s*(.*?)\s*=*[\s*]*$/gim;
+const ISO_DATE = /\((\d{4}-\d{2}-\d{2})\)\s*$/;
+
+// Read an AI's answer. Returns { className, lessons: [{ number, title, date, raw, refined, problem }], problem }.
+function parseAiImport(raw) {
+  const text = (raw || "").replace(/\r\n/g, "\n");
+  const cls = text.match(CLASS_LINE);
+  const marks = [...text.matchAll(LESSON_MARK)];
+  if (!marks.length) {
+    // one lesson with no ===== line: the whole answer is it
+    if (!/IN PLAIN WORDS/i.test(text)) return { className: cls ? cls[1] : "", lessons: [], problem: "No ===== LESSON lines and no notes found. Paste the AI's whole answer." };
+    marks.push({ index: cls ? cls.index + cls[0].length : 0, 0: "", 1: "1", 2: "" });
+  }
+  const lessons = marks.map((m, k) => {
+    const start = m.index + m[0].length;
+    const body = text.slice(start, k + 1 < marks.length ? marks[k + 1].index : text.length).trim();
+    let title = (m[2] || "").trim(), date = "";
+    const d = title.match(ISO_DATE);
+    if (d) { date = d[1]; title = title.slice(0, d.index).trim(); }
+    const r = checkRefined(body);
+    return { number: Number(m[1]), title, date, raw: body, refined: r.ok ? r.text : "", hidden: r.hidden, problem: r.ok ? "" : r.problem };
+  });
+  return { className: cls ? cls[1].trim() : "", lessons, problem: "" };
+}
+
 // A big class goes to the AI in pieces, so it doesn't run out of room and skip lessons.
 const CHUNK = 8;
 function chunkNotes(notes, size = CHUNK) {
@@ -140,4 +179,4 @@ function pasteWarnings(note) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { chunkNotes, pasteWarnings, CHUNK, refinePrompt, checkRefined, splitAnswer, fixHeadings, SECTION_NAMES };
+if (typeof module !== "undefined") module.exports = { aiImportPrompt, parseAiImport, chunkNotes, pasteWarnings, CHUNK, refinePrompt, checkRefined, splitAnswer, fixHeadings, SECTION_NAMES };
