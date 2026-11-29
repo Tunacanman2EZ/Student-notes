@@ -221,7 +221,7 @@ function hintFor(card, level) {
 //   level 3: only the comments (pseudocode): write every code line
 //   level 4: an empty box: write it from memory
 // Knew it = one level up (box + 1). Missed it = one level back.
-const COMMENT_LINE = /^\s*(#|--|\/\/)/;
+const COMMENT_LINE = /^\s*(#|--|\/\/|<!--|\/\*)/;   // Python/shell, SQL, JS, HTML, CSS
 const isCodeLine = l => l.trim() !== "" && !COMMENT_LINE.test(l);
 const blankLine = l => l.match(/^\s*/)[0] + "____";
 
