@@ -157,14 +157,16 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
     if (hit && hit.refined === note.refined && hit.sticky === note.sticky && hit.own === ownKey && hit.perNote === perNote && hit.rarity === rarity) { cards.push(...hit.cards); continue; }
     // Cards you wrote yourself always come in, and don't count toward the per-lesson limit.
     const mine = (note.struggles || []).filter(c => c && c.front && c.back).map(c => ({
-      id: `${note.id}#str-${c.id}`, noteId: note.id, section: "STRUGGLE", source: `${c.front} → ${c.back}`,
-      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", own: true, struggle: true }))
+      id: `${note.id}#str-${c.id}`, noteId: note.id, section: c.type === "core" ? "KEY IDEA" : "STRUGGLE", source: `${c.front} → ${c.back}`,
+      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", own: true,
+      struggle: c.type !== "core", core: c.type === "core" }))
       .concat((note.cards || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,
       kind: "pair", front: c.front, back: c.back, own: true })));
     const seen = new Set();
     let n = 0, nc = 0;
-    for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note))) {
+    const checked = (note.struggles || []).length > 0;   // a checked deck replaces the guessed text cards
+    for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note).filter(l => !checked || l.code || /^CORRECTION/.test(l.section) || l.section === "MY STICKY NOTE"))) {
       if (line.code ? nc >= perNoteCode : n >= perNote) continue;
       const card = makeCard(note, line);
       if (!goodCard(card, rarity) || seen.has(card.id) || seenText.has(card.source)) continue;
@@ -232,7 +234,7 @@ function grade(state, card, knewIt, today, { hinted = false } = {}) {
 // lessons got wrong, then code, then everything else.
 function cardPriority(c) {
   if (c.struggle) return 0;
-  if (c.own || c.section === "MY STICKY NOTE") return 1;
+  if (c.core || c.own || c.section === "MY STICKY NOTE") return 1;
   if (/^CORRECTION/.test(c.section)) return 2;
   if (c.kind === "code") return 3;
   if (/^KEY POINTS?/.test(c.section)) return 4;

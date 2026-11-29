@@ -112,6 +112,7 @@ function drawQuiz() {
   hint.textContent = card.kind === "pair" ? (asks ? "Answer the question." : "What goes with this?") : card.kind === "code" ? card.ask : "Fill in the blank.";
   if (/^CORRECTION/.test(card.section)) hint.textContent += " (from a correction: the lesson got this wrong at first)";
   if (card.struggle) hint.textContent += " (a real struggle from your lessons)";
+  if (card.core) hint.textContent += " (a key idea from this lesson, checked)";
   const st = App.quiz[card.id];
   if (st && (st.misses || 0) >= 2) hint.textContent += ` · you've missed this ${st.misses} times`;
   if (card.section === "MY STICKY NOTE") hint.textContent += " (from your sticky note)";
