@@ -30,6 +30,8 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
       let changed = false;
       if (n.refined && n.refined !== match.refined) { match.refined = n.refined; changed = true; }
       if (n.title && n.title !== match.title) { match.title = n.title; changed = true; }
+      // a backup brings its sticky notes back; a class file (no sticky) never removes yours
+      if (n.sticky && n.sticky !== match.sticky) { match.sticky = n.sticky; match.stickyOn = n.stickyOn; changed = true; }
       // corrected dates in the file win (only the date labels change, never your words)
       if (n.date && n.date !== match.date) { match.date = n.date; changed = true; }
       if (n.dateEnd !== undefined && n.dateEnd !== match.dateEnd) { match.dateEnd = n.dateEnd; changed = true; }

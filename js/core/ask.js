@@ -2,7 +2,7 @@
 // When your search is a question ("why did my migration drop the user table?"), this picks the
 // few lines from your notes that answer it best, and says which lesson each one came from.
 // It never writes an answer of its own: every line shown is a line from a note, word for word.
-// Lines from a CORRECTION or KEY POINTS part get a boost, because those were checked.
+// Your sticky notes come first, then lines from a CORRECTION or KEY POINTS part, because those were checked.
 
 const askSearch = typeof normalize === "function" ? { normalize, stem } : require("./search.js");
 const askNormalize = askSearch.normalize;
@@ -47,7 +47,7 @@ function passagesOf(text) {
   return out;
 }
 
-const SECTION_BOOST = { CORRECTION: 1.5, CORRECTIONS: 1.5, "KEY POINTS": 1.3, "IN PLAIN WORDS": 1.2 };
+const SECTION_BOOST = { "MY STICKY NOTE": 1.6, CORRECTION: 1.5, CORRECTIONS: 1.5, "KEY POINTS": 1.3, "IN PLAIN WORDS": 1.2 };
 const MAX_PASSAGE = 600;   // longer passages are cut, with "…"
 
 // results: what searchNotes found (each has .note and .terms, the words really found).
@@ -57,7 +57,8 @@ function answerFrom(results, count = 3, perNote = 2) {
   results.slice(0, 6).forEach((r, rank) => {
     const words = (r.terms || []).filter(Boolean);
     if (!words.length) return;
-    const scored = passagesOf(r.note.refined || r.note.text)
+    const own = r.note.sticky ? [{ text: r.note.sticky, section: "MY STICKY NOTE" }] : [];   // your own words come first
+    const scored = own.concat(passagesOf(r.note.refined || r.note.text))
       .map(p => {
         const low = askNormalize(p.text);
         const stems = new Set((low.match(/[a-z0-9_]+/g) || []).map(askSearch.stem));

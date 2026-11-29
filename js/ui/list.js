@@ -39,6 +39,13 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     s.textContent = snippet;
     left.append(s);
   }
+  let preview = stickyPreview(note);
+  if (preview) left.append(preview);
+  const showPreview = () => {   // after a sticky is saved, the closed card's yellow line follows
+    if (preview) preview.remove();
+    preview = stickyPreview(note);
+    if (preview) left.append(preview);
+  };
   head.append(arrow, left);
   box.append(head);
   highlightTerms(left, terms);
@@ -100,13 +107,20 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     });
     actions.append(lock);
 
+    const sticky = stickyBox(note, showPreview);
+    const stickyBtn = document.createElement("button");
+    stickyBtn.className = "small ghost";
+    stickyBtn.textContent = "📝 Sticky note";
+    stickyBtn.addEventListener("click", () => sticky.openEditor());
+    actions.append(stickyBtn);
+
     const del = document.createElement("button");
     del.className = "small delete";
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteNote(note.id));
     actions.append(del);
 
-    inside.append(actions, body);
+    inside.append(sticky, actions, body);
     const also = seeAlsoBox(note);   // related lessons, worked out when the note is first opened
     if (also) inside.append(also);
     box.append(inside);

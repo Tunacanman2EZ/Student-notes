@@ -5,7 +5,7 @@
 //   2. Close: small words like "how", "the", "my" are skipped, and each word may match a
 //      close form ("migrations" for "migration") or a one-letter typo ("migartion").
 //   3. Most words: for a question with 3 or more real words, a note may miss one in three of them.
-// Looks in the title, the topic ("Week 9 · Lesson 2"), the class name, the refined notes and your original.
+// Looks in the title, the topic ("Week 9 · Lesson 2"), your sticky note, the class name, the refined notes and your original.
 // Ranking: a word counts more when it's rare across your notes, and more in the title or topic.
 // Speed: each note is read once and remembered, so typing doesn't re-read thousands of words.
 // Never changes a note: it only decides which ones to show.
@@ -46,7 +46,7 @@ function makeSnippet(text, terms, width = 150) {
 }
 
 // How much a match counts in each part of a note.
-const WEIGHTS = { title: 8, topic: 4, className: 2, refined: 1, text: 1 };
+const WEIGHTS = { title: 8, topic: 4, sticky: 3, className: 2, refined: 1, text: 1 };   // sticky = your sticky note
 const FIELDS = Object.keys(WEIGHTS);
 const ENOUGH = 5;
 const MISS_COST = 12;  // a close match missing one of your words ranks lower, but a strong title can still win   // fewer exact results than this → add close matches under them

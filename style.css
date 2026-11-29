@@ -393,3 +393,12 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .see-also-link { display: inline-flex; flex-direction: column; align-items: flex-start; height: auto; min-height: 32px; padding: 6px 12px; border-left: 3px solid var(--class-color, var(--border-2)); text-align: left; max-width: 100%; }
 .see-also-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .see-also-why { color: var(--muted); font-size: 0.78rem; }
+
+/* Sticky notes: your own words on a lesson */
+.sticky { background: #3b3519; border: 1px solid #6b5f22; border-radius: var(--radius-sm); padding: 10px 12px; margin: 6px 0 10px; }
+.sticky[hidden] { display: none; }
+.sticky-text { white-space: pre-wrap; overflow-wrap: anywhere; color: #fbeaa0; }
+.sticky-input { width: 100%; background: #2a2612; color: #fbeaa0; border: 1px solid #6b5f22; border-radius: var(--radius-sm); padding: 8px; font: inherit; resize: vertical; }
+.sticky-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: #c9b96a; font-size: 0.8rem; }
+.sticky-foot span { margin-right: auto; }
+.sticky-preview { color: #f0d76b; font-size: 0.85rem; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

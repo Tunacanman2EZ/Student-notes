@@ -12,6 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
+const { buildContribution } = require("../js/core/share.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
@@ -189,6 +190,28 @@ check("see also: never itself or its own chat twin", () => {
 });
 check("see also: nothing in common, nothing shown", () => assert.deepEqual(relatedNotes(relLib, relLib[5]), []));
 check("see also: a note not in the list gets nothing", () => assert.deepEqual(relatedNotes(relLib, { id: "x" }), []));
+// ---------- sticky notes ----------
+check("sticky: search finds words in your sticky note", () => {
+  const n = [{ id: "s", className: "X", title: "Hashing", text: "a", refined: "b", sticky: "ask the teacher about pepper" }];
+  assert.deepEqual(searchNotes(n, "pepper").map(r => r.note.id), ["s"]);
+});
+check("sticky: Ask shows your sticky note first", () => {
+  const n = [{ id: "s", className: "X", title: "t", text: "", refined: "CORRECTION\n- token expiry is 60 seconds here.", sticky: "token expiry tripped me up: log in again before testing" }];
+  const a = answerFrom(searchNotes(n, "why does token expiry fail?"));
+  assert.equal(a[0].section, "MY STICKY NOTE");
+});
+check("sticky: loading a backup brings stickies back, a class file never removes them", () => {
+  const mine = [{ id: "1", className: "X", topic: "L1", text: "t", sticky: "mine" }];
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t" }]);
+  assert.equal(mine[0].sticky, "mine");
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", sticky: "from backup", stickyOn: "2026-11-28" }]);
+  assert.equal(mine[0].sticky, "from backup");
+});
+check("sticky: never goes into a share file", () => {
+  const notes = [{ id: "1", classId: "x", className: "X: Y", topic: "Week 1 · Lesson 1", title: "t", text: "lesson words", refined: "lesson words", sticky: "my secret sticky" }];
+  const file = buildContribution({ notes, cls: { id: "x", name: "X: Y" }, profile: { displayName: "A" }, pickedIds: ["1"], includeOriginals: true });
+  assert.ok(!JSON.stringify(file).includes("my secret sticky"));
+});
 check("snippet shows the text around the match", () => assert.ok(makeSnippet("a ".repeat(200) + "TARGET word", ["target"]).includes("TARGET word")));
 check("search never changes notes", () => {
   const before = JSON.stringify(lib);
