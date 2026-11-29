@@ -381,6 +381,7 @@ check("HTML and CSS comments count as comments in templates", () => {
   assert.equal(solutionCode(c), "padding: 20px;");
   const h = { template: "<!-- the tab text -->\n<title>____</title>", solution: "<!-- the tab text -->\n<title>Hi</title>" };
   assert.equal(solutionCode(h), "<title>Hi</title>");
+  assert.equal(solutionCode({ solution: "{/* one row each */}\n{rows.map(r => <li>{r}</li>)}" }), "{rows.map(r => <li>{r}</li>)}");
 });
 check("practice level 3 blanks only the line under each comment", () => {
   const c = { template: "def f():\n    # give back one\n    return ____\n    print(2)", solution: "def f():\n    # give back one\n    return 1\n    print(2)" };
