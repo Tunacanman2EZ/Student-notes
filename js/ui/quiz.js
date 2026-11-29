@@ -13,14 +13,45 @@ function quizToday() { return localDay(); }   // localDay is in sticky.js: your 
 // Start a round for a set of notes (a whole class, or one week).
 function openQuiz(notes, title) {
   Quiz.notes = notes;
-  Quiz.cards = makeCards(notes);
+  Quiz.all = makeCards(notes);
   Quiz.title = title;
-  Quiz.round = pickRound(Quiz.cards, App.quiz, quizToday());
-  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.withHint = 0; Quiz.hints = 0; Quiz.typed = ""; Quiz.started = false; Quiz.missed = []; Quiz.retry = new Set();
-  Flip.i = 0; Flip.flipped = false; Flip.order = null;
+  const saved = loadPrefs().quizDeck;
+  Quiz.deck = DECKS.includes(saved) && deckCards(Quiz.all, App.quiz, saved).length ? saved : "all";
+  applyDeck();
   const dlg = $("quiz-dialog");
   if (!dlg.open) dlg.showModal();
   setMode(Quiz.mode || "quiz");
+}
+
+// Use the picked deck: all cards (the ones due today), struggle cards or the ones you keep missing (any time).
+function applyDeck() {
+  Quiz.cards = deckCards(Quiz.all, App.quiz, Quiz.deck);
+  Quiz.round = Quiz.deck === "all" ? pickRound(Quiz.cards, App.quiz, quizToday()) : drillRound(Quiz.cards, App.quiz, quizToday());
+  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.withHint = 0; Quiz.hints = 0; Quiz.typed = ""; Quiz.started = false; Quiz.missed = []; Quiz.retry = new Set();
+  Flip.i = 0; Flip.flipped = false; Flip.order = null;
+}
+
+// The row of deck buttons under the title. Hidden when there's nothing to pick but "All cards".
+function drawPicker() {
+  const row = $("quiz-picker");
+  row.innerHTML = "";
+  const live = Quiz.all.filter(c => !(App.quiz[c.id] && App.quiz[c.id].bad));
+  const options = [
+    ["all", `All cards (${live.length})`],
+    ["struggle", `⚡ Struggle cards (${deckCards(live, App.quiz, "struggle").length})`],
+    ["weak", `🔁 Ones I keep missing (${deckCards(live, App.quiz, "weak").length})`],
+  ].filter(([d]) => d === "all" || deckCards(live, App.quiz, d).length || d === Quiz.deck);
+  row.hidden = options.length < 2;
+  for (const [d, label] of options) {
+    const b = button(label, d === Quiz.deck ? "small" : "ghost small", () => {
+      Quiz.deck = d;
+      savePrefs({ quizDeck: d });
+      applyDeck();
+      drawQuiz();
+    });
+    b.setAttribute("aria-pressed", String(d === Quiz.deck));
+    row.append(b);
+  }
 }
 
 function noteById(id) { return App.notes.find(n => n.id === id); }
@@ -48,7 +79,7 @@ function drawFlip(body) {
   const note = noteById(card.noteId);
   const where = document.createElement("div");
   where.className = "quiz-where";
-  where.textContent = `Card ${Flip.i + 1} of ${deck.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "") + (card.own ? "  ·  your card" : "");
+  where.textContent = `Card ${Flip.i + 1} of ${deck.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "") + (card.section === "MY CARD" ? "  ·  your card" : "");
   const face = document.createElement("button");
   face.className = "flip-card" + (Flip.flipped ? " flipped" : "");
   face.setAttribute("aria-label", Flip.flipped ? "Answer side. Click to see the question." : "Question side. Click to see the answer.");
@@ -82,6 +113,7 @@ function drawQuiz() {
   const body = $("quiz-body");
   body.innerHTML = "";
   $("quiz-title").textContent = Quiz.title;
+  drawPicker();
   if (Quiz.mode === "flip") {
     const c = Quiz.cards.filter(x => x.section === "MY CARD").length;
     $("quiz-stats").textContent = `${Quiz.cards.length} cards` + (c ? ` · ${c} written by you` : "");
@@ -89,7 +121,7 @@ function drawQuiz() {
     return;
   }
   const counts = quizCounts(Quiz.cards, App.quiz, quizToday());
-  $("quiz-stats").textContent = `${counts.learned} of ${counts.total} cards learned · ${counts.due} due · ${counts.fresh} new`
+  $("quiz-stats").textContent = (Quiz.deck !== "all" ? "Practice any time · " : "") + `${counts.learned} of ${counts.total} cards learned · ${counts.due} due · ${counts.fresh} new`
     + (counts.struggles ? ` · ${counts.struggles} struggle cards` : "") + (counts.weak ? ` · ${counts.weak} you keep missing` : "");
 
   if (!Quiz.cards.length) {
@@ -259,7 +291,11 @@ function drawDone(body, counts) {
   }
   const buttons = document.createElement("div");
   buttons.className = "quiz-buttons";
-  if (counts.due || counts.fresh) buttons.append(button("Next round", "", () => openQuiz(Quiz.notes, Quiz.title)));
+  if (Quiz.deck !== "all" && Quiz.cards.length) buttons.append(button("Another round", "", () => { applyDeck(); drawQuiz(); }));
+  else if (counts.due || counts.fresh) buttons.append(button("Next round", "", () => openQuiz(Quiz.notes, Quiz.title)));
+  else if (deckCards(Quiz.all, App.quiz, "struggle").length) {   // caught up: offer to drill the struggles anyway
+    buttons.append(button("⚡ Practice struggle cards anyway", "", () => { Quiz.deck = "struggle"; savePrefs({ quizDeck: "struggle" }); applyDeck(); drawQuiz(); }));
+  }
   buttons.append(button("Close", "ghost", () => $("quiz-dialog").close()));
   body.append(buttons);
 }

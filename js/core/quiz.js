@@ -306,6 +306,27 @@ function pickRound(cards, state, today, { size = 20, newCount = 10, random = Mat
   return round;
 }
 
+// Which cards a round uses: "all", "struggle" (real struggles from your lessons) or "weak" (missed 2+ times).
+const DECKS = ["all", "struggle", "weak"];
+function deckCards(cards, state, deck) {
+  if (deck === "struggle") return cards.filter(c => c.struggle);
+  if (deck === "weak") return cards.filter(c => isWeak(c, state));
+  return cards;
+}
+
+// A practice round you can do any time, not only when cards are due:
+// due cards first, then new ones, then the rest, least-learned first. Shuffled.
+function drillRound(cards, state, today, { size = 20, random = Math.random } = {}) {
+  cards = cards.filter(c => !(state[c.id] && state[c.id].bad));
+  const rank = c => { const s = state[c.id]; return !s ? 1 : s.due <= today ? 0 : 2; };
+  const box = c => (state[c.id] && state[c.id].box) || 0;
+  const round = cards.map((c, i) => [c, i])
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || box(a[0]) - box(b[0]) || isWeak(b[0], state) - isWeak(a[0], state) || a[1] - b[1])
+    .map(([c]) => c).slice(0, size);
+  for (let i = round.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [round[i], round[j]] = [round[j], round[i]]; }
+  return round;
+}
+
 function quizCounts(cards, state, today) {
   let due = 0, fresh = 0, learned = 0, weak = 0, struggles = 0;
   for (const c of cards) {
@@ -327,4 +348,4 @@ function typedMatches(typed, answer) {
   return want.length > 0 && want.every(w => got.has(w));
 }
 
-if (typeof module !== "undefined") module.exports = { practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
+if (typeof module !== "undefined") module.exports = { DECKS, deckCards, drillRound, practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };

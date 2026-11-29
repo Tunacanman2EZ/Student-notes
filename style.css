@@ -484,3 +484,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--border-2)
 #tour-bubble[hidden] { display: none; }
 #tour-bubble p { margin: 6px 0 12px; line-height: 1.45; }
 .tour-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* quiz: pick all cards, struggle cards, or the ones you keep missing */
+.quiz-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.quiz-picker[hidden] { display: none; }
