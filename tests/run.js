@@ -12,7 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
-const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor } = require("../js/core/quiz.js");
+const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
@@ -300,6 +300,31 @@ check("quiz: a code line with a comment asks what it does (or prints)", () => {
   assert.deepEqual(cards.map(c => [c.kind, c.ask, c.front, c.back]), [
     ["code", "What does this line do?", "db.session.add(team)", "stage the new team"],
     ["code", "What does this print?", "print(len([1, 2]))", "2"]]);
+});
+check("practice: a code card gets harder as its box goes up", () => {
+  const card = { id: "f", template: "# make it\nx = ____\n# show it\nprint(x)", solution: "# make it\nx = 5\n# show it\nprint(x)" };
+  assert.equal(practiceLevel(card, {}), 1);
+  assert.equal(practiceText(card, 1), card.template);
+  assert.equal(practiceText(card, 2), "# make it\n____\n# show it\nprint(x)");
+  assert.equal(practiceText(card, 3), "# make it\n____\n# show it\n____");
+  assert.equal(practiceText(card, 4), "");
+  assert.equal(practiceLevel(card, { f: { box: 7 } }), 4);
+  assert.equal(practiceLevel({ id: "p" }, {}), 0);
+  assert.equal(solutionCode(card), "x = 5\nprint(x)");
+});
+check("practice: a hint fills the next blank line, keeping your own lines", () => {
+  const card = { id: "f", template: "", solution: "# a\n    x = 5\n# b\n    print(x)" };
+  assert.equal(fillNextLine("# a\n    x = 5\n# b\n    ____", card, 3), "# a\n    x = 5\n# b\n    print(x)");
+  assert.equal(fillNextLine("# a\n    ____\n# b\n    ____", card, 3), "# a\n    x = 5\n# b\n    ____");
+  assert.equal(fillNextLine("", card, 4), "# a\n    x = 5\n");
+});
+check("practice: missing a code card goes back one level, not to the start", () => {
+  const card = { id: "f", solution: "x" };
+  let st = { f: { box: 3, due: "2026-11-28" } };
+  st = grade(st, card, false, "2026-11-28");
+  assert.equal(st.f.box, 2);
+  st = grade({ f: { box: 0 } }, card, false, "2026-11-28");
+  assert.equal(st.f.box, 0);
 });
 check("quiz: the date math crosses months and years", () => assert.equal(addDays("2026-12-25", 14), "2027-01-08"));
 check("quiz: a round has due cards and new ones, never cards due later", () => {

@@ -158,7 +158,7 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
     // Cards you wrote yourself always come in, and don't count toward the per-lesson limit.
     const mine = (note.struggles || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#str-${c.id}`, noteId: note.id, section: c.type === "core" ? "KEY IDEA" : "STRUGGLE", source: `${c.front} → ${c.back}`,
-      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", own: true,
+      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", example: c.example || "", template: c.template || "", solution: c.solution || "", own: true,
       struggle: c.type !== "core", core: c.type === "core" }))
       .concat((note.cards || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,
@@ -214,6 +214,55 @@ function hintFor(card, level) {
   return words.slice(0, Math.ceil(words.length / 3)).join(" ") + " …";
 }
 
+// ---------- faded practice for code cards ----------
+// A card with a template and a full solution gets harder as you learn it:
+//   level 1: the code with one ____ blank (the template)
+//   level 2: the comments and code, with one whole line to write
+//   level 3: only the comments (pseudocode): write every code line
+//   level 4: an empty box: write it from memory
+// Knew it = one level up (box + 1). Missed it = one level back.
+const COMMENT_LINE = /^\s*(#|--|\/\/)/;
+const isCodeLine = l => l.trim() !== "" && !COMMENT_LINE.test(l);
+const blankLine = l => l.match(/^\s*/)[0] + "____";
+
+function practiceLevel(card, state) {
+  if (!card.template || !card.solution) return 0;
+  return Math.min((state[card.id] && state[card.id].box) || 0, 3) + 1;
+}
+
+function practiceText(card, level) {
+  if (level <= 1) return card.template;
+  if (level >= 4) return "";
+  const tpl = card.template.split("\n"), sol = card.solution.split("\n");
+  if (level === 2) {   // only the key line (the one that had the blank) is left to write
+    const key = Math.max(0, tpl.findIndex(l => l.includes("____")));
+    return sol.map((l, i) => i === key ? blankLine(l) : l).join("\n");
+  }
+  return sol.map(l => isCodeLine(l) ? blankLine(l) : l).join("\n");   // level 3: pseudocode only
+}
+
+// The solution's code without its comments, for checking what you wrote.
+function solutionCode(card) {
+  return (card.solution || "").split("\n").filter(isCodeLine).join("\n");
+}
+
+// Hint for levels 2–4: fill the first still-blank line with the solution's line.
+function fillNextLine(typed, card, level) {
+  const sol = card.solution.split("\n");
+  if (level >= 4 || !typed.trim()) {   // empty box: start with the first comment and its line
+    const firstCode = sol.findIndex(isCodeLine);
+    return sol.slice(0, firstCode + 1).join("\n") + "\n";
+  }
+  const lines = typed.split("\n");
+  const i = lines.findIndex(l => /^\s*____\s*$/.test(l));
+  if (i === -1) return typed;
+  const solCode = sol.map((l, j) => [l, j]).filter(([l]) => isCodeLine(l));
+  const before = lines.slice(0, i).filter(isCodeLine).length;   // how many code lines come before this blank
+  const match = solCode[before];
+  if (match) lines[i] = match[0];
+  return lines.join("\n");
+}
+
 // state = { [cardId]: { box, due, seen } }. Returns the new state (the old one isn't changed).
 // knewIt with { hinted: true }: you got there with help, so the card stays in its box and comes back tomorrow.
 function grade(state, card, knewIt, today, { hinted = false } = {}) {
@@ -222,7 +271,9 @@ function grade(state, card, knewIt, today, { hinted = false } = {}) {
     const box = Math.max(1, old.box);
     return { ...state, [card.id]: { ...old, box, due: addDays(today, 1), seen: (old.seen || 0) + 1, last: today } };
   }
-  const box = knewIt ? Math.min(old.box + 1, BOX_DAYS.length - 1) : 1;
+  const box = knewIt ? Math.min(old.box + 1, BOX_DAYS.length - 1)
+    : card.solution ? Math.max(0, (old.box || 0) - 1)   // a code card goes back one level
+    : 1;
   const due = knewIt ? addDays(today, BOX_DAYS[box]) : addDays(today, 1);
   const misses = (old.misses || 0) + (knewIt ? 0 : 1);
   return { ...state, [card.id]: { box, due, seen: (old.seen || 0) + 1, last: today, ...(misses ? { misses } : {}) } };
@@ -276,4 +327,4 @@ function typedMatches(typed, answer) {
   return want.length > 0 && want.every(w => got.has(w));
 }
 
-if (typeof module !== "undefined") module.exports = { cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
+if (typeof module !== "undefined") module.exports = { practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };

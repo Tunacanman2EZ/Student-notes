@@ -16,7 +16,7 @@ function openQuiz(notes, title) {
   Quiz.cards = makeCards(notes);
   Quiz.title = title;
   Quiz.round = pickRound(Quiz.cards, App.quiz, quizToday());
-  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.withHint = 0; Quiz.hints = 0; Quiz.typed = ""; Quiz.missed = []; Quiz.retry = new Set();
+  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.withHint = 0; Quiz.hints = 0; Quiz.typed = ""; Quiz.started = false; Quiz.missed = []; Quiz.retry = new Set();
   Flip.i = 0; Flip.flipped = false; Flip.order = null;
   const dlg = $("quiz-dialog");
   if (!dlg.open) dlg.showModal();
@@ -33,7 +33,7 @@ function setMode(mode) {
   $("mode-flip").setAttribute("aria-pressed", String(mode === "flip"));
   $("quiz-keys").textContent = mode === "flip"
     ? "Keys: Space or click flips the card · ← → move · Esc closes. Flip cards are for looking over: nothing is scored."
-    : "Keys: H hint · Space shows the answer · 1 missed it · 2 knew it · Esc closes";
+    : "Keys: H hint · Space shows the answer (Ctrl+Enter in a template, Tab = next ____) · 1 missed it · 2 knew it · Esc closes";
   drawQuiz();
 }
 
@@ -60,6 +60,7 @@ function drawFlip(body) {
   tip.className = "muted";
   tip.textContent = Flip.flipped ? (card.why ? "Why it matters: " + card.why : card.kind === "blank" ? card.source : "Answer") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
   face.append(side, tip);
+  if (Flip.flipped && card.example) face.append(exampleBox(card.example));
   face.addEventListener("click", () => { Flip.flipped = !Flip.flipped; drawQuiz(); });
   const buttons = document.createElement("div");
   buttons.className = "quiz-buttons";
@@ -103,9 +104,9 @@ function drawQuiz() {
   where.className = "quiz-where";
   where.textContent = `Card ${Quiz.i + 1} of ${Quiz.round.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "");
   const front = document.createElement("div");
-  front.className = "quiz-front";
+  front.className = "quiz-front quiz-question";
   const asks = /\?\s*$/.test(card.front);   // already a question: no arrow
-  front.textContent = card.kind === "pair" && !asks ? `${card.front} → ?` : card.front;
+  withCode(front, card.kind === "pair" && !asks ? `${card.front} → ?` : card.front);
   if (card.kind === "code") front.classList.add("quiz-code");
   const hint = document.createElement("div");
   hint.className = "muted";
@@ -123,11 +124,22 @@ function drawQuiz() {
   typed.rows = 2;
   typed.placeholder = "Type your answer (optional), then press Show answer";
   typed.value = Quiz.typed || "";
+  const level = practiceLevel(card, App.quiz);
+  if (level) {   // a code card: the help fades as you learn it (levels 1–4)
+    const say = ["", "Level 1 of 4: fill in the ____ blank.", "Level 2 of 4: write the missing line under its comment.",
+      "Level 3 of 4: write the code for each comment.", "Level 4 of 4: write it all from memory."][level];
+    hint.textContent = say + (card.struggle ? " (a real struggle from your lessons)" : "");
+    if (!Quiz.typed && !Quiz.started) typed.value = practiceText(card, level);
+    Quiz.started = true;
+    typed.rows = Math.min(14, Math.max(4, (card.solution || card.template).split("\n").length + 1));
+    typed.classList.add("quiz-template");
+    typed.spellcheck = false;
+  }
   body.append(typed);
 
   const buttons = document.createElement("div");
   buttons.className = "quiz-buttons";
-  if (Quiz.hints) {   // hints asked for so far on this card
+  if (Quiz.hints && level <= 1) {   // hints asked for so far on this card
     for (let h = 1; h <= Quiz.hints; h++) {
       const line = document.createElement("div");
       line.className = "quiz-hint";
@@ -139,13 +151,26 @@ function drawQuiz() {
     const show = button("Show answer", "", () => { Quiz.shown = true; Quiz.typed = typed.value; drawQuiz(); });
     show.title = "Space";
     buttons.append(show);
-    if (Quiz.hints < HINT_LEVELS) {
+    if (level >= 2) {
+      const hint = button("💡 Fill the next line", "ghost quiz-hint-btn", () => { Quiz.typed = fillNextLine(typed.value, card, level); Quiz.hints++; drawQuiz(); });
+      hint.title = "H";
+      buttons.append(hint);
+    } else if (Quiz.hints < HINT_LEVELS) {
       const hint = button(Quiz.hints ? "Another hint" : "💡 Hint", "ghost quiz-hint-btn", () => { Quiz.typed = typed.value; Quiz.hints++; drawQuiz(); });
       hint.title = "H";
       buttons.append(hint);
     }
     body.append(buttons);
-    typed.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); show.click(); } });
+    typed.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.ctrlKey || (!level && !e.shiftKey))) { e.preventDefault(); show.click(); }
+      if (e.key === "Tab" && level) {   // Tab jumps to the next ____ blank
+        e.preventDefault();
+        const at = typed.value.indexOf("____", typed.selectionEnd);
+        const i = at === -1 ? typed.value.indexOf("____") : at;
+        if (i !== -1) typed.setSelectionRange(i, i + 4);
+      }
+    });
+    if (level) setTimeout(() => { typed.focus(); const i = typed.value.indexOf("____"); if (i !== -1) typed.setSelectionRange(i, i + 4); }, 0);
     $("quiz-body").focus();   // so Space shows the answer; click the box to type instead
     return;
   }
@@ -153,11 +178,13 @@ function drawQuiz() {
   typed.disabled = true;
   const back = document.createElement("div");
   back.className = "quiz-back";
-  back.textContent = card.back;
+  withCode(back, card.back);
   const full = document.createElement("div");
   full.className = "quiz-source";
   full.textContent = card.source;
   body.append(back);
+  if (practiceLevel(card, App.quiz) && card.solution) body.append(exampleBox(card.solution, "Full code"));
+  else if (card.example) body.append(exampleBox(card.example));
   if (card.why) {
     const why = document.createElement("div");
     why.className = "quiz-why";
@@ -167,9 +194,12 @@ function drawQuiz() {
   if (card.kind === "blank" || (card.back !== card.source && !card.own)) body.append(full);
   if ((Quiz.typed || "").trim()) {
     const verdict = document.createElement("div");
-    const match = typedMatches(Quiz.typed, card.back);
+    const blanks = level && Quiz.typed.includes("____");
+    // a filled template is checked against the example's code (its comments left out)
+    const target = level && card.solution ? solutionCode(card) : card.back;
+    const match = !blanks && typedMatches(Quiz.typed, target);
     verdict.className = "quiz-verdict " + (match ? "good" : "");
-    verdict.textContent = match ? "Your answer has the key words. Did you mean the same thing?" : "Compare your answer with the card. Close enough is fine; be honest.";
+    verdict.textContent = blanks ? "Some ____ blanks were still empty. Compare with the example below, then be honest." : match ? "Your answer has the key words. Did you mean the same thing?" : "Compare your answer with the card. Close enough is fine; be honest.";
     body.append(verdict);
   }
   buttons.append(
@@ -190,7 +220,7 @@ async function dropCard(card) {
   App.quiz = { ...App.quiz, [card.id]: { ...(App.quiz[card.id] || {}), bad: true } };
   if (!(await saveData({ quiz: App.quiz }))) { App.quiz = before; alert("Could not save."); return; }
   Quiz.round = Quiz.round.filter((c, j) => j < Quiz.i || c.id !== card.id);   // this card, and any repeat later in the round
-  Quiz.shown = false; Quiz.typed = ""; Quiz.hints = 0;
+  Quiz.shown = false; Quiz.typed = ""; Quiz.hints = 0; Quiz.started = false;
   drawQuiz();
 }
 
@@ -206,7 +236,7 @@ async function answer(knewIt) {
     Quiz.retry.add(card.id);
     Quiz.round.push(card);   // seen again at the end of this round
   }
-  Quiz.i++; Quiz.shown = false; Quiz.typed = ""; Quiz.hints = 0;
+  Quiz.i++; Quiz.shown = false; Quiz.typed = ""; Quiz.hints = 0; Quiz.started = false;
   drawQuiz();
 }
 
@@ -232,6 +262,28 @@ function drawDone(body, counts) {
   if (counts.due || counts.fresh) buttons.append(button("Next round", "", () => openQuiz(Quiz.notes, Quiz.title)));
   buttons.append(button("Close", "ghost", () => $("quiz-dialog").close()));
   body.append(buttons);
+}
+
+// Card text with `backticks` shown as code. Built from text nodes, so nothing in a note can become HTML.
+function withCode(el, text) {
+  el.textContent = "";
+  (text || "").split(/(`[^`]+`)/).forEach(part => {
+    if (/^`[^`]+`$/.test(part)) { const c = document.createElement("code"); c.textContent = part.slice(1, -1); el.append(c); }
+    else if (part) el.append(document.createTextNode(part));
+  });
+}
+
+// A short code example, with a comment on each line saying what it does.
+function exampleBox(code, title = "Example") {
+  const box = document.createElement("div");
+  box.className = "quiz-example";
+  const label = document.createElement("div");
+  label.className = "quiz-example-label";
+  label.textContent = title;
+  const pre = document.createElement("pre");
+  pre.textContent = code;
+  box.append(label, pre);
+  return box;
 }
 
 function para(text) { const p = document.createElement("p"); p.textContent = text; return p; }

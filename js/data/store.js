@@ -52,7 +52,7 @@ function lsSet(parts) {
     // notes → "notesVault.notes", classes → "notesVault.classes", and so on
     for (const [key, value] of Object.entries(parts)) localStorage.setItem(`notesVault.${key}`, JSON.stringify(value));
     return true;
-  } catch (err) { console.error("Could not save:", err); return false; }
+  } catch (err) { console.error("Could not save:", err); Store.lastError = `${err && err.name || "Error"}: ${err && err.message || err}`; return false; }
 }
 function loadFromLocalStorage() { return lsGet(STORAGE_KEY, []); }
 
@@ -172,7 +172,7 @@ async function saveData(parts) {
   if (!db) ok = lsSet(parts);
   else {
     try { ok = await dbPutAll(db, parts); }
-    catch (err) { console.error("Could not save:", err); ok = false; }
+    catch (err) { console.error("Could not save:", err); Store.lastError = `${err && err.name || "Error"}: ${err && err.message || err}`; ok = false; }
   }
   if (ok && parts.changed) Store.changedOn = parts.changed.on;
   return ok;
