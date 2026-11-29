@@ -11,6 +11,7 @@ const { splitClass, piecesMatch, removeFacebookJunk, findLink, cleanTitle, linkL
 const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core/merge.js");
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
+const { relatedNotes } = require("../js/core/related.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
@@ -171,6 +172,23 @@ check("ask: marking an answer builds scoreboard questions without doubles", () =
   list = addScoreboardQuestion(list, "why 405", "b");
   assert.deepEqual(list, [{ q: "why 405", want: ["a", "b"] }]);
 });
+// ---------- see also ----------
+const relLib = [
+  { id: "jwt1", className: "A: Auth", title: "Issuing a token", refined: "jwt token signed with a secret, exp claim, sub claim, payload" },
+  { id: "jwt2", className: "B: Project", title: "Login and JWT", refined: "login returns a jwt token; exp claim and sub claim in the payload, signed" },
+  { id: "jwt2-chat", className: "B: Project", title: "Login and JWT (chat)", refined: "login returns a jwt token; exp claim and sub claim in the payload, signed" },
+  { id: "css", className: "C: Web", title: "Box model", refined: "margin padding border content width" },
+  { id: "css2", className: "C: Web", title: "Layout", refined: "flexbox grid margin padding" },
+  { id: "py", className: "D: Python", title: "Loops", refined: "for loop range accumulator" },
+];
+check("see also: finds the note on the same topic", () => assert.equal(relatedNotes(relLib, relLib[0])[0].note.id, "jwt2"));
+check("see also: says which words connect them", () => assert.ok(relatedNotes(relLib, relLib[0])[0].words.includes("jwt")));
+check("see also: never itself or its own chat twin", () => {
+  const ids = relatedNotes(relLib, relLib[1]).map(r => r.note.id);
+  assert.ok(!ids.includes("jwt2") && !ids.includes("jwt2-chat"));
+});
+check("see also: nothing in common, nothing shown", () => assert.deepEqual(relatedNotes(relLib, relLib[5]), []));
+check("see also: a note not in the list gets nothing", () => assert.deepEqual(relatedNotes(relLib, { id: "x" }), []));
 check("snippet shows the text around the match", () => assert.ok(makeSnippet("a ".repeat(200) + "TARGET word", ["target"]).includes("TARGET word")));
 check("search never changes notes", () => {
   const before = JSON.stringify(lib);

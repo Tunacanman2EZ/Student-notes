@@ -107,6 +107,8 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     actions.append(del);
 
     inside.append(actions, body);
+    const also = seeAlsoBox(note);   // related lessons, worked out when the note is first opened
+    if (also) inside.append(also);
     box.append(inside);
     // Searching found the words only in your original? Open that tab first.
     show(note.refined && where !== "original" ? "refined" : "original");

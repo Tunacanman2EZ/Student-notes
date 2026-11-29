@@ -17,6 +17,7 @@ Open the app's page (or download this repo and double-click `index.html`), then:
 3. **Search** at the top (press **/**), or pick a class from the dropdown. Typos and plurals still find
    close matches. **Ask a question** ("why do I get a 405?") and the best lines from your notes show above
    the results, each with its lesson. Every line is copied from a note, never made up.
+   Open a note to see **See also**: the 3 most related lessons, from any class.
 4. **Study a week:** in the sidebar, open a class and click a week. Each lesson shows its short summary,
    and you tick it off when you've studied it.
 5. **Open a lesson:** a note with a link shows a button. **Open lesson** goes to the lesson on your school's site,

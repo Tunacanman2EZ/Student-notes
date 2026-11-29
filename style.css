@@ -386,3 +386,10 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .ask-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .ask-foot button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-card-bar { padding: 0 12px 10px 40px; }
+
+/* See also: related notes under an open note */
+.see-also { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: var(--gap); padding-top: 12px; border-top: 1px solid var(--border); }
+.see-also-title { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; width: 100%; }
+.see-also-link { display: inline-flex; flex-direction: column; align-items: flex-start; height: auto; min-height: 32px; padding: 6px 12px; border-left: 3px solid var(--class-color, var(--border-2)); text-align: left; max-width: 100%; }
+.see-also-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.see-also-why { color: var(--muted); font-size: 0.78rem; }
