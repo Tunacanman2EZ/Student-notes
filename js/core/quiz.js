@@ -83,6 +83,47 @@ function keyWord(text, title = "") {
   return (notVerb.length ? notVerb : plain).sort((a, b) => b.length - a.length)[0] || null;
 }
 
+// ---------- card quality (rules from "20 rules of formulating knowledge", SuperMemo) ----------
+// A good card asks for ONE specific fact, with enough context to know what's asked.
+// So we drop: blanks that hide an everyday word ("message", "screen", "Without"), blanks that cut a
+// word in half ("_____-Type"), fronts too vague to answer ("Scale →", "or →"), long lists
+// on the back, and lines about your own lesson or project rather than the subject.
+const EVERYDAY = new Set(("about above across action actually added adding after again against agree almost along already also although always among amount another answer answers anyone anything appear apply around asked audience avoid based basic become before begin being below better between beyond bigger body build built called calls cannot careful case cases cause certain change changed changes check checks choose clear close common compare complete content correct could create created data different doing done during each early easier easy either else empty enough error errors even every everything example except expect explain fact facts fast feel field fields file files final find fine first follow follows form found friend from front full function functions gives giving goal goes going good great group happen happens hard having help helps here high hold idea ideas important inside instead into item items itself just keep keeps kind know large last later learn least left less level like line lines list little long look looks lose made main make makes many matter maybe mean means message method methods might more most move much must name names need needs never next nothing number numbers often only open order other others output outside over page part parts pass pattern people place plain point points problem problems program pull push put quick quite rather read reader ready real really reason result results return right rule rules same save says screen second seem send sense show shows side simple since single small some something sometimes start state step steps still stop story such sure take takes tell than that their them then there these thing things think this those though through time times today together told took tool tools true turn type under until upon used user users uses using value values very wait want ways well what when where which while whole will with within without word words work works world would write wrong years your").split(" "));
+
+function wordRarity(notes) {   // in how many of these notes each word appears (worked out once per set)
+  const df = new Map();
+  for (const n of notes) for (const w of new Set((qzSearch.normalize(`${n.title || ""} ${n.refined || ""}`).match(/[a-z][a-z0-9_]+/g)) || [])) df.set(w, (df.get(w) || 0) + 1);
+  return { df, n: notes.length };
+}
+
+function goodCard(card, rarity) {
+  if (!card) return false;
+  if (card.own) return true;                                    // yours: always kept
+  const back = card.back.trim(), front = card.front.trim();
+  if (/\b(your project|this lesson|next lesson|last lesson|you practiced|project summary|lesson \d)\b/i.test(card.source)) return false;
+  if (card.kind === "code") return back.length >= 1 && !/^(see above|same|etc\.?)$/i.test(back);
+  if (card.kind === "pair") {
+    const fw = front.split(/\s+/);
+    if (front.length < 4 || /[<>=]\s*$/.test(front)) return false;          // "or", "0 <"
+    if (back.split(/,/).length >= 4 && back.length > 90) return false;      // a long list: hard to recall as one fact
+    if (back.split(/\s+/).length > 30) return false;
+    if (fw.length === 1 && !/[_().A-Z0-9-]/.test(front.slice(1)) && (rarity.df.get(front.toLowerCase()) || 0) > rarity.n * 0.03) return false;   // one common word, like "Scale"
+    if (EVERYDAY.has(front.toLowerCase())) return false;
+    return true;
+  }
+  // fill in the blank
+  const w = back;
+  const i = card.source.indexOf(w);
+  const before = card.source[i - 1] || " ", after = card.source[i + w.length] || " ";
+  if (/[\w-]/.test(before) || /[\w-]/.test(after)) return false;          // cut a word: "_____-Type"
+  if (/[_().\/]/.test(w) || /^[A-Z][A-Z0-9]{1,7}$/.test(w)) return true;   // code or an acronym: specific
+  if (/^\d+$/.test(w)) return /^[1-5]\d\d$/.test(w) && /status|code|error|ok|created|not found|forbidden|unauthori|conflict|request/i.test(card.source);   // status codes, not ports or sums
+  const low = w.toLowerCase();
+  if (EVERYDAY.has(low) || low.length < 5) return false;
+  const df = rarity.df.get(low) || 0;
+  return df <= Math.max(2, rarity.n * 0.04);                                // a term specific to a few lessons
+}
+
 function makeCard(note, line) {
   const id = cardId(note.id, line.text);
   const base = { id, noteId: note.id, section: line.section, source: line.text };
@@ -103,28 +144,36 @@ function makeCard(note, line) {
 // Every card for these notes: at most `perNote` from each lesson's text, plus up to
 // `perNoteCode` code cards (the first lines of each part).
 const cardCache = new WeakMap();   // note → its cards, rebuilt only when the note changes
+const rarityCache = new WeakMap();
 function makeCards(notes, perNote = 10, perNoteCode = 5) {
   const cards = [];
+  let rarity = rarityCache.get(notes);
+  if (!rarity || rarity.n !== notes.length) { rarity = wordRarity(notes); rarityCache.set(notes, rarity); }
+  const seenText = new Set();   // the same line in two lessons: one card
   for (const note of notes) {
-    if (/^welcome\b/i.test(note.title || "") && !(note.cards || []).length) continue;   // course welcomes make weak cards
+    if (/^welcome\b/i.test(note.title || "") && !(note.cards || []).length && !(note.struggles || []).length) continue;   // course welcomes make weak cards
     const hit = cardCache.get(note);
-    const ownKey = JSON.stringify(note.cards || []);
-    if (hit && hit.refined === note.refined && hit.sticky === note.sticky && hit.own === ownKey && hit.perNote === perNote) { cards.push(...hit.cards); continue; }
+    const ownKey = JSON.stringify([note.cards || [], note.struggles || []]);
+    if (hit && hit.refined === note.refined && hit.sticky === note.sticky && hit.own === ownKey && hit.perNote === perNote && hit.rarity === rarity) { cards.push(...hit.cards); continue; }
     // Cards you wrote yourself always come in, and don't count toward the per-lesson limit.
-    const mine = (note.cards || []).filter(c => c && c.front && c.back).map(c => ({
+    const mine = (note.struggles || []).filter(c => c && c.front && c.back).map(c => ({
+      id: `${note.id}#str-${c.id}`, noteId: note.id, section: "STRUGGLE", source: `${c.front} → ${c.back}`,
+      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", own: true, struggle: true }))
+      .concat((note.cards || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,
-      kind: "pair", front: c.front, back: c.back, own: true }));
+      kind: "pair", front: c.front, back: c.back, own: true })));
     const seen = new Set();
     let n = 0, nc = 0;
     for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note))) {
       if (line.code ? nc >= perNoteCode : n >= perNote) continue;
       const card = makeCard(note, line);
-      if (!card || seen.has(card.id)) continue;
+      if (!goodCard(card, rarity) || seen.has(card.id) || seenText.has(card.source)) continue;
+      seenText.add(card.source);
       seen.add(card.id);
       mine.push(card);
       line.code ? nc++ : n++;
     }
-    cardCache.set(note, { refined: note.refined, sticky: note.sticky, own: ownKey, perNote, cards: mine });
+    cardCache.set(note, { refined: note.refined, sticky: note.sticky, own: ownKey, perNote, rarity, cards: mine });
     cards.push(...mine);
   }
   return cards;
@@ -138,22 +187,29 @@ function addDays(day, days) {
 }
 
 // ---------- hints ----------
-// Two hints, each giving a little more, never the whole answer:
-//   1: the shape: first letter of each word, the rest as dots ("p······· (8 letters)")
-//   2: the first half of the answer, the rest still hidden
-// Hints help you get there, but a card answered with a hint isn't fully learned yet,
-// so it doesn't move up a box (see grade).
+// Two hints, each a real cue, never the whole answer:
+//   1: a struggle card's own hint; else for one word, what kind of thing it is and its first letter
+//      ("a code name: starts with t, 16 letters"); else the answer's key words ("key words: user type · resource")
+//   2: the start of the answer, the rest hidden
+// A card answered with a hint isn't fully learned yet, so it doesn't move up a box (see grade).
 const HINT_LEVELS = 2;
 function hintFor(card, level) {
-  const answer = card.back || "";
+  const answer = (card.back || "").trim();
+  const words = answer.split(/\s+/).filter(Boolean);
   if (level <= 1) {
-    const words = answer.split(/\s+/).filter(Boolean);
-    const shape = words.slice(0, 8).map(w => w[0] + "·".repeat(Math.max(0, Math.min(w.length, 14) - 1))).join(" ") + (words.length > 8 ? " …" : "");
-    return words.length === 1 ? `${shape}  (${answer.length} letters)` : `${shape}  (${words.length} words)`;
+    if (card.hint) return card.hint;
+    if (words.length === 1) {
+      const kind = /[_().\/]/.test(answer) ? "a code name" : /^\d+$/.test(answer) ? "a number" : /^[A-Z][A-Z0-9]+$/.test(answer) ? "an abbreviation" : "a word";
+      return `${kind}: starts with "${answer[0]}", ${answer.length} characters`;
+    }
+    const key = [...new Set(answer.replace(/[“”"()[\]{}.,;:!?]/g, " ").split(/\s+/)
+      .filter(w => w.length >= 4 && !EVERYDAY.has(w.toLowerCase())))]
+      .sort((x, y) => y.length - x.length).slice(0, 3);
+    const keep = answer.split(/\s+/).filter(w => key.includes(w.replace(/[“”"()[\]{}.,;:!?]/g, "")));
+    return key.length ? `key words: ${keep.map(w => w.replace(/[“”"()[\]{}.,;:!?]/g, "")).filter((w, i, a) => a.indexOf(w) === i).join(" · ")}  (${words.length} words in all)` : `${words.length} words`;
   }
-  const half = Math.max(1, Math.ceil(answer.length / 2));
-  const cut = answer.length > 12 ? answer.slice(0, half).replace(/\s+\S*$/, "") || answer.slice(0, half) : answer.slice(0, half);
-  return cut + " …";
+  if (words.length <= 3) return answer.slice(0, Math.ceil(answer.length / 2)) + " …";
+  return words.slice(0, Math.ceil(words.length / 3)).join(" ") + " …";
 }
 
 // state = { [cardId]: { box, due, seen } }. Returns the new state (the old one isn't changed).
@@ -162,32 +218,53 @@ function grade(state, card, knewIt, today, { hinted = false } = {}) {
   const old = state[card.id] || { box: 0, seen: 0 };
   if (knewIt && hinted) {
     const box = Math.max(1, old.box);
-    return { ...state, [card.id]: { box, due: addDays(today, 1), seen: (old.seen || 0) + 1, last: today } };
+    return { ...state, [card.id]: { ...old, box, due: addDays(today, 1), seen: (old.seen || 0) + 1, last: today } };
   }
   const box = knewIt ? Math.min(old.box + 1, BOX_DAYS.length - 1) : 1;
   const due = knewIt ? addDays(today, BOX_DAYS[box]) : addDays(today, 1);
-  return { ...state, [card.id]: { box, due, seen: (old.seen || 0) + 1, last: today } };
+  const misses = (old.misses || 0) + (knewIt ? 0 : 1);
+  return { ...state, [card.id]: { box, due, seen: (old.seen || 0) + 1, last: today, ...(misses ? { misses } : {}) } };
 }
 
 // One round: cards due now first (oldest first), then up to `newCount` never-seen cards,
 // shuffled so lessons mix. `random` can be passed in for tests.
+// Which new cards come first: what you struggled with, then what you wrote, then what the
+// lessons got wrong, then code, then everything else.
+function cardPriority(c) {
+  if (c.struggle) return 0;
+  if (c.own || c.section === "MY STICKY NOTE") return 1;
+  if (/^CORRECTION/.test(c.section)) return 2;
+  if (c.kind === "code") return 3;
+  if (/^KEY POINTS?/.test(c.section)) return 4;
+  return 5;
+}
+
+// A card you keep missing is a struggle too: 2+ misses.
+function isWeak(c, state) { return !!(state[c.id] && (state[c.id].misses || 0) >= 2); }
+
 function pickRound(cards, state, today, { size = 20, newCount = 10, random = Math.random } = {}) {
-  const due = cards.filter(c => state[c.id] && state[c.id].due <= today).sort((a, b) => state[a.id].due.localeCompare(state[b.id].due));
-  const fresh = cards.filter(c => !state[c.id]).slice(0, newCount);
+  cards = cards.filter(c => !(state[c.id] && state[c.id].bad));
+  const due = cards.filter(c => state[c.id] && state[c.id].due <= today)
+    .sort((a, b) => (isWeak(b, state) - isWeak(a, state)) || state[a.id].due.localeCompare(state[b.id].due));
+  const fresh = cards.map((c, i) => [c, i]).filter(([c]) => !state[c.id])
+    .sort((a, b) => cardPriority(a[0]) - cardPriority(b[0]) || a[1] - b[1]).map(([c]) => c).slice(0, newCount);
   const round = due.concat(fresh).slice(0, size);
   for (let i = round.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [round[i], round[j]] = [round[j], round[i]]; }
   return round;
 }
 
 function quizCounts(cards, state, today) {
-  let due = 0, fresh = 0, learned = 0;
+  let due = 0, fresh = 0, learned = 0, weak = 0, struggles = 0;
   for (const c of cards) {
     const s = state[c.id];
+    if (s && s.bad) continue;
+    if (c.struggle) struggles++;
+    if (isWeak(c, state)) weak++;
     if (!s) fresh++;
     else if (s.due <= today) due++;
     if (s && s.box >= 3) learned++;
   }
-  return { total: cards.length, due, fresh, learned };
+  return { total: cards.filter(c => !(state[c.id] && state[c.id].bad)).length, due, fresh, learned, weak, struggles };
 }
 
 // Loose check of a typed answer: every important word of the answer appears in what you typed.
@@ -197,4 +274,4 @@ function typedMatches(typed, answer) {
   return want.length > 0 && want.every(w => got.has(w));
 }
 
-if (typeof module !== "undefined") module.exports = { hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
+if (typeof module !== "undefined") module.exports = { cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };

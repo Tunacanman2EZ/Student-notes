@@ -248,10 +248,29 @@ check("quiz: knew it moves up a box, missed goes back to box 1 for tomorrow", ()
   st = grade(st, card, false, "2026-12-02");
   assert.deepEqual([st.c.box, st.c.due], [1, "2026-12-03"]);
 });
-check("quiz: hint 1 shows the shape, hint 2 the first half, never the whole answer", () => {
-  assert.equal(hintFor({ back: "practice" }, 1), "p·······  (8 letters)");
-  assert.equal(hintFor({ back: "practice" }, 2), "prac …");
-  assert.ok(!hintFor({ back: "who are you?" }, 2).includes("you?"));
+check("quiz: hints are cues, never the whole answer", () => {
+  assert.equal(hintFor({ back: "table_info(user)" }, 1), 'a code name: starts with "t", 16 characters');
+  assert.equal(hintFor({ back: "409" }, 1), 'a number: starts with "4", 3 characters');
+  assert.ok(hintFor({ back: "one user type, one resource, basic actions, no extra services" }, 1).startsWith("key words: resource"));
+  assert.equal(hintFor({ back: "one user type, one resource, basic actions" }, 2), "one user type, …");
+  assert.equal(hintFor({ back: "x y z", hint: "my own cue" }, 1), "my own cue");
+});
+check("struggles: they come first, carry their hint and why, and a class file updates them", () => {
+  const n = { id: "s", title: "t", refined: "KEY POINTS\n- Expiry limits how long a stolen token works.", struggles: [{ id: "s1", front: "F?", back: "B", why: "W", hint: "H" }] };
+  const cards = makeCards([n]);
+  assert.ok(cards[0].struggle && cards[0].why === "W" && cards[0].hint === "H");
+  const r = pickRound(cards.slice().reverse(), {}, "2026-11-28", { newCount: 1, random: () => 0.5 });
+  assert.equal(r[0].front, "F?");
+  const mine = [{ id: "1", className: "X", topic: "L1", text: "t", struggles: [{ id: "s1", front: "old", back: "b" }] }];
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", struggles: [{ id: "s1", front: "new", back: "b" }] }]);
+  assert.equal(mine[0].struggles[0].front, "new");
+});
+check("quiz: missed twice = a card you keep missing; a bad card is never picked", () => {
+  let st = grade({}, { id: "c" }, false, "2026-11-28");
+  st = grade(st, { id: "c" }, false, "2026-11-29");
+  assert.equal(st.c.misses, 2);
+  assert.equal(quizCounts([{ id: "c" }], st, "2026-11-30").weak, 1);
+  assert.deepEqual(pickRound([{ id: "c" }], { c: { bad: true } }, "2026-11-30"), []);
 });
 check("quiz: knew it with a hint keeps the box and comes back tomorrow", () => {
   let st = grade({}, { id: "c" }, true, "2026-11-28");
@@ -288,7 +307,7 @@ check("quiz: a round has due cards and new ones, never cards due later", () => {
   const st = { due: { box: 1, due: "2026-11-28" }, later: { box: 3, due: "2026-12-05" } };
   const r = pickRound(cards, st, "2026-11-28", { newCount: 1, random: () => 0.5 }).map(c => c.id).sort();
   assert.deepEqual(r, ["due", "new1"]);
-  assert.deepEqual(quizCounts(cards, st, "2026-11-28"), { total: 4, due: 1, fresh: 2, learned: 1 });
+  assert.deepEqual(quizCounts(cards, st, "2026-11-28"), { total: 4, due: 1, fresh: 2, learned: 1, weak: 0, struggles: 0 });
 });
 check("quiz: a typed answer matches when it has the key words", () => {
   assert.ok(typedMatches("it's a 401 Unauthorized", "401"));

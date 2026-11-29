@@ -41,7 +41,7 @@ function setMode(mode) {
 const Flip = { i: 0, flipped: false, order: null };
 
 function drawFlip(body) {
-  const deck = Flip.order || Quiz.cards;
+  const deck = (Flip.order || Quiz.cards).filter(c => !(App.quiz[c.id] && App.quiz[c.id].bad));
   if (!deck.length) { body.append(para("No cards yet. Add your own with 🃏 Flash cards on any note.")); return; }
   Flip.i = Math.max(0, Math.min(Flip.i, deck.length - 1));
   const card = deck[Flip.i];
@@ -58,7 +58,7 @@ function drawFlip(body) {
   if (!Flip.flipped && card.kind === "code") side.classList.add("quiz-code");
   const tip = document.createElement("div");
   tip.className = "muted";
-  tip.textContent = Flip.flipped ? (card.kind === "blank" ? card.source : "Answer") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
+  tip.textContent = Flip.flipped ? (card.why ? "Why it matters: " + card.why : card.kind === "blank" ? card.source : "Answer") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
   face.append(side, tip);
   face.addEventListener("click", () => { Flip.flipped = !Flip.flipped; drawQuiz(); });
   const buttons = document.createElement("div");
@@ -88,7 +88,8 @@ function drawQuiz() {
     return;
   }
   const counts = quizCounts(Quiz.cards, App.quiz, quizToday());
-  $("quiz-stats").textContent = `${counts.learned} of ${counts.total} cards learned · ${counts.due} due · ${counts.fresh} new`;
+  $("quiz-stats").textContent = `${counts.learned} of ${counts.total} cards learned · ${counts.due} due · ${counts.fresh} new`
+    + (counts.struggles ? ` · ${counts.struggles} struggle cards` : "") + (counts.weak ? ` · ${counts.weak} you keep missing` : "");
 
   if (!Quiz.cards.length) {
     body.append(para("No cards yet. Cards come from the KEY POINTS, CORRECTION and IN PLAIN WORDS parts of refined notes, and from your sticky notes."));
@@ -103,12 +104,16 @@ function drawQuiz() {
   where.textContent = `Card ${Quiz.i + 1} of ${Quiz.round.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "");
   const front = document.createElement("div");
   front.className = "quiz-front";
-  front.textContent = card.kind === "pair" ? `${card.front} → ?` : card.front;
+  const asks = /\?\s*$/.test(card.front);   // already a question: no arrow
+  front.textContent = card.kind === "pair" && !asks ? `${card.front} → ?` : card.front;
   if (card.kind === "code") front.classList.add("quiz-code");
   const hint = document.createElement("div");
   hint.className = "muted";
-  hint.textContent = card.kind === "pair" ? "What goes with this?" : card.kind === "code" ? card.ask : "Fill in the blank.";
+  hint.textContent = card.kind === "pair" ? (asks ? "Answer the question." : "What goes with this?") : card.kind === "code" ? card.ask : "Fill in the blank.";
   if (/^CORRECTION/.test(card.section)) hint.textContent += " (from a correction: the lesson got this wrong at first)";
+  if (card.struggle) hint.textContent += " (a real struggle from your lessons)";
+  const st = App.quiz[card.id];
+  if (st && (st.misses || 0) >= 2) hint.textContent += ` · you've missed this ${st.misses} times`;
   if (card.section === "MY STICKY NOTE") hint.textContent += " (from your sticky note)";
   body.append(where, front, hint);
 
@@ -152,7 +157,13 @@ function drawQuiz() {
   full.className = "quiz-source";
   full.textContent = card.source;
   body.append(back);
-  if (card.kind === "blank" || card.back !== card.source) body.append(full);
+  if (card.why) {
+    const why = document.createElement("div");
+    why.className = "quiz-why";
+    why.textContent = "Why it matters: " + card.why;
+    body.append(why);
+  }
+  if (card.kind === "blank" || (card.back !== card.source && !card.own)) body.append(full);
   if ((Quiz.typed || "").trim()) {
     const verdict = document.createElement("div");
     const match = typedMatches(Quiz.typed, card.back);
@@ -167,8 +178,19 @@ function drawQuiz() {
     const open = button("Open the note", "ghost", () => { $("quiz-dialog").close(); openNoteAnywhere(note); });
     buttons.append(open);
   }
+  if (!card.own) buttons.append(button("👎 Bad card", "ghost quiz-bad", () => dropCard(card)));
   body.append(buttons);
   $("quiz-body").focus();   // not on a button, so Space can't press "Knew it" by accident
+}
+
+// A card that's dumb, wrong or unimportant: never shown again (it stays in your notes).
+async function dropCard(card) {
+  const before = App.quiz;
+  App.quiz = { ...App.quiz, [card.id]: { ...(App.quiz[card.id] || {}), bad: true } };
+  if (!(await saveData({ quiz: App.quiz }))) { App.quiz = before; alert("Could not save."); return; }
+  Quiz.round = Quiz.round.filter((c, j) => j < Quiz.i || c.id !== card.id);   // this card, and any repeat later in the round
+  Quiz.shown = false; Quiz.typed = ""; Quiz.hints = 0;
+  drawQuiz();
 }
 
 async function answer(knewIt) {
@@ -244,7 +266,7 @@ function setUpQuiz() {
     if (e.target.tagName === "TEXTAREA" && !e.target.disabled) return;   // typing an answer
     if (Quiz.mode === "flip") {
       if (e.key === " " || e.key === "Enter") { if (e.target.tagName === "BUTTON" && !e.target.classList.contains("flip-card")) return; e.preventDefault(); Flip.flipped = !Flip.flipped; drawQuiz(); }
-      const deck = Flip.order || Quiz.cards;
+      const deck = (Flip.order || Quiz.cards).filter(c => !(App.quiz[c.id] && App.quiz[c.id].bad));
       if (e.key === "ArrowRight" && Flip.i < deck.length - 1) { Flip.i++; Flip.flipped = false; drawQuiz(); }
       if (e.key === "ArrowLeft" && Flip.i > 0) { Flip.i--; Flip.flipped = false; drawQuiz(); }
       return;
