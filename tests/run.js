@@ -422,6 +422,19 @@ check("practice: a code card gets harder as its box goes up", () => {
   assert.equal(practiceLevel({ id: "p" }, {}), 0);
   assert.equal(solutionCode(card), "x = 5\nprint(x)");
 });
+check("HTML and CSS comments count as comments in templates", () => {
+  const c = { template: "/* space inside */\npadding: ____;", solution: "/* space inside */\npadding: 20px;" };
+  assert.equal(practiceText(c, 3), "/* space inside */\n____");
+  assert.equal(solutionCode(c), "padding: 20px;");
+  const h = { template: "<!-- the tab text -->\n<title>____</title>", solution: "<!-- the tab text -->\n<title>Hi</title>" };
+  assert.equal(solutionCode(h), "<title>Hi</title>");
+  assert.equal(solutionCode({ solution: "{/* one row each */}\n{rows.map(r => <li>{r}</li>)}" }), "{rows.map(r => <li>{r}</li>)}");
+});
+check("practice level 3 blanks only the line under each comment", () => {
+  const c = { template: "def f():\n    # give back one\n    return ____\n    print(2)", solution: "def f():\n    # give back one\n    return 1\n    print(2)" };
+  assert.equal(practiceText(c, 3), "def f():\n    # give back one\n    ____\n    print(2)");
+  assert.equal(fillNextLine(practiceText(c, 3), c, 3), c.solution);
+});
 check("practice: a hint fills the next blank line, keeping your own lines", () => {
   const card = { id: "f", template: "", solution: "# a\n    x = 5\n# b\n    print(x)" };
   assert.equal(fillNextLine("# a\n    x = 5\n# b\n    ____", card, 3), "# a\n    x = 5\n# b\n    print(x)");

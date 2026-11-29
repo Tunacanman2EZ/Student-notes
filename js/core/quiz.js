@@ -221,7 +221,7 @@ function hintFor(card, level) {
 //   level 3: only the comments (pseudocode): write every code line
 //   level 4: an empty box: write it from memory
 // Knew it = one level up (box + 1). Missed it = one level back.
-const COMMENT_LINE = /^\s*(#|--|\/\/)/;
+const COMMENT_LINE = /^\s*(#|--|\/\/|<!--|\/\*|\{\/\*)/;   // Python/shell, SQL, JS, HTML, CSS, JSX
 const isCodeLine = l => l.trim() !== "" && !COMMENT_LINE.test(l);
 const blankLine = l => l.match(/^\s*/)[0] + "____";
 
@@ -234,11 +234,14 @@ function practiceText(card, level) {
   if (level <= 1) return card.template;
   if (level >= 4) return "";
   const tpl = card.template.split("\n"), sol = card.solution.split("\n");
+  const key = Math.max(0, tpl.findIndex(l => l.includes("____")));   // the line that holds the answer
   if (level === 2) {   // only the key line (the one that had the blank) is left to write
-    const key = Math.max(0, tpl.findIndex(l => l.includes("____")));
     return sol.map((l, i) => i === key ? blankLine(l) : l).join("\n");
   }
-  return sol.map(l => isCodeLine(l) ? blankLine(l) : l).join("\n");   // level 3: pseudocode only
+  // level 3: write the line under each comment. A code line with its own comment just above it
+  // becomes a blank; other lines (a `def ...:` header, a closing `return`) stay, as scaffolding.
+  // The line that holds the answer is always a blank.
+  return sol.map((l, i) => i === key || (i > 0 && isCodeLine(l) && COMMENT_LINE.test(sol[i - 1])) ? blankLine(l) : l).join("\n");
 }
 
 // The solution's code without its comments, for checking what you wrote.
