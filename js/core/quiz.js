@@ -4,6 +4,7 @@
 // ("spaced repetition") saves time. Mixing lessons in one round ("interleaving") helps on tests.
 //
 // Cards are made from YOUR notes, never invented:
+//   - flash cards you write yourself on a note (front and back)
 //   - your sticky notes, KEY POINTS lines, CORRECTION lines and IN PLAIN WORDS sentences
 //   - "A → B", "A: B", "A = B" lines become: front A, back B
 //   - other lines become fill-in-the-blank: the most important word is hidden
@@ -91,13 +92,17 @@ const cardCache = new WeakMap();   // note → its cards, rebuilt only when the 
 function makeCards(notes, perNote = 6) {
   const cards = [];
   for (const note of notes) {
-    if (/^welcome\b/i.test(note.title || "")) continue;   // course welcomes make weak cards
+    if (/^welcome\b/i.test(note.title || "") && !(note.cards || []).length) continue;   // course welcomes make weak cards
     const hit = cardCache.get(note);
-    if (hit && hit.refined === note.refined && hit.sticky === note.sticky && hit.perNote === perNote) { cards.push(...hit.cards); continue; }
-    const mine = [];
+    const ownKey = JSON.stringify(note.cards || []);
+    if (hit && hit.refined === note.refined && hit.sticky === note.sticky && hit.own === ownKey && hit.perNote === perNote) { cards.push(...hit.cards); continue; }
+    // Cards you wrote yourself always come in, and don't count toward the per-lesson limit.
+    const mine = (note.cards || []).filter(c => c && c.front && c.back).map(c => ({
+      id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,
+      kind: "pair", front: c.front, back: c.back, own: true }));
     const seen = new Set();
     let n = 0;
-    for (const line of cardLines(note)) {
+    for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note))) {
       if (n >= perNote) break;
       const card = makeCard(note, line);
       if (!card || seen.has(card.id)) continue;
@@ -105,7 +110,7 @@ function makeCards(notes, perNote = 6) {
       mine.push(card);
       n++;
     }
-    cardCache.set(note, { refined: note.refined, sticky: note.sticky, perNote, cards: mine });
+    cardCache.set(note, { refined: note.refined, sticky: note.sticky, own: ownKey, perNote, cards: mine });
     cards.push(...mine);
   }
   return cards;

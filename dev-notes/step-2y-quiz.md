@@ -35,3 +35,14 @@ Your boxes are saved in this browser and in your backups. Loading a backup adds 
 ## Files
 - `js/core/quiz.js`: cards, the schedule, rounds (tested in `tests/run.js`)
 - `js/ui/quiz.js`: the quiz window and its keys
+
+## Your own flash cards
+On any open note, **🃏 Flash cards** lets you write cards: a front (a question or a term) and a
+back (the answer, in your own words). Add, edit or remove them there. Your cards always join the
+quiz (marked "your card"), even past the 6-per-lesson limit. They're saved with your notes and
+backups, and never shared.
+
+## Flip cards
+In the quiz window, **Flip cards** shows every card for that class or week, front first. Click or
+press Space to flip, ← → to move, **Shuffle** to mix them. Nothing is scored: it's for looking
+over. Use **Quiz** when you want the spacing to work for you.

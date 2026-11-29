@@ -208,10 +208,10 @@ check("sticky: loading a backup brings stickies back, a class file never removes
   mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", sticky: "from backup", stickyOn: "2026-11-28" }]);
   assert.equal(mine[0].sticky, "from backup");
 });
-check("sticky: never goes into a share file", () => {
-  const notes = [{ id: "1", classId: "x", className: "X: Y", topic: "Week 1 · Lesson 1", title: "t", text: "lesson words", refined: "lesson words", sticky: "my secret sticky" }];
+check("sticky: never goes into a share file (nor your flash cards)", () => {
+  const notes = [{ id: "1", classId: "x", className: "X: Y", topic: "Week 1 · Lesson 1", title: "t", text: "lesson words", refined: "lesson words", sticky: "my secret sticky", cards: [{ id: "c", front: "secret front", back: "secret back" }] }];
   const file = buildContribution({ notes, cls: { id: "x", name: "X: Y" }, profile: { displayName: "A" }, pickedIds: ["1"], includeOriginals: true });
-  assert.ok(!JSON.stringify(file).includes("my secret sticky"));
+  assert.ok(!JSON.stringify(file).includes("my secret sticky") && !JSON.stringify(file).includes("secret front"));
 });
 // ---------- quiz ----------
 const quizNote = { id: "q1", className: "X: Auth", title: "Token expiry", sticky: "Log in again before every test run",
@@ -259,6 +259,21 @@ check("quiz: knew it with a hint keeps the box and comes back tomorrow", () => {
   st = grade(st, { id: "c" }, true, "2026-12-02", { hinted: true });
   assert.deepEqual([st.c.box, st.c.due], [2, "2026-12-03"]);
   assert.equal(grade({}, { id: "n" }, true, "2026-11-28", { hinted: true }).n.box, 1);
+});
+check("flash cards: your own cards join the deck, even past the per-lesson limit", () => {
+  const n = { ...quizNote, cards: [{ id: "a1", front: "What is 409?", back: "Conflict" }] };
+  const own = makeCards([n], 1).filter(c => c.own);
+  assert.deepEqual(own.map(c => [c.kind, c.front, c.back, c.section]), [["pair", "What is 409?", "Conflict", "MY CARD"]]);
+  assert.equal(makeCards([n], 1).length, 2);
+});
+check("flash cards: a welcome lesson's own cards still count", () =>
+  assert.equal(makeCards([{ id: "w", title: "Welcome to X", refined: "KEY POINTS\n- something long enough here", cards: [{ id: "1", front: "f", back: "b" }] }]).length, 1));
+check("flash cards: a backup brings cards back and never removes yours", () => {
+  const mine = [{ id: "1", className: "X", topic: "L1", text: "t", cards: [{ id: "a", front: "f", back: "b" }] }];
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t" }]);
+  assert.equal(mine[0].cards.length, 1);
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", cards: [{ id: "a", front: "f", back: "b" }, { id: "z", front: "f2", back: "b2" }] }]);
+  assert.deepEqual(mine[0].cards.map(c => c.id), ["a", "z"]);
 });
 check("quiz: the date math crosses months and years", () => assert.equal(addDays("2026-12-25", 14), "2027-01-08"));
 check("quiz: a round has due cards and new ones, never cards due later", () => {

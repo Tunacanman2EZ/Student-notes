@@ -17,17 +17,75 @@ function openQuiz(notes, title) {
   Quiz.title = title;
   Quiz.round = pickRound(Quiz.cards, App.quiz, quizToday());
   Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.withHint = 0; Quiz.hints = 0; Quiz.typed = ""; Quiz.missed = []; Quiz.retry = new Set();
+  Flip.i = 0; Flip.flipped = false; Flip.order = null;
   const dlg = $("quiz-dialog");
   if (!dlg.open) dlg.showModal();
-  drawQuiz();
+  setMode(Quiz.mode || "quiz");
 }
 
 function noteById(id) { return App.notes.find(n => n.id === id); }
+
+function setMode(mode) {
+  Quiz.mode = mode;
+  $("mode-quiz").className = mode === "quiz" ? "small" : "ghost small";
+  $("mode-flip").className = mode === "flip" ? "small" : "ghost small";
+  $("mode-quiz").setAttribute("aria-pressed", String(mode === "quiz"));
+  $("mode-flip").setAttribute("aria-pressed", String(mode === "flip"));
+  $("quiz-keys").textContent = mode === "flip"
+    ? "Keys: Space or click flips the card · ← → move · Esc closes. Flip cards are for looking over: nothing is scored."
+    : "Keys: H hint · Space shows the answer · 1 missed it · 2 knew it · Esc closes";
+  drawQuiz();
+}
+
+// ---------- flip cards: look through every card, no scoring ----------
+const Flip = { i: 0, flipped: false, order: null };
+
+function drawFlip(body) {
+  const deck = Flip.order || Quiz.cards;
+  if (!deck.length) { body.append(para("No cards yet. Add your own with 🃏 Flash cards on any note.")); return; }
+  Flip.i = Math.max(0, Math.min(Flip.i, deck.length - 1));
+  const card = deck[Flip.i];
+  const note = noteById(card.noteId);
+  const where = document.createElement("div");
+  where.className = "quiz-where";
+  where.textContent = `Card ${Flip.i + 1} of ${deck.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "") + (card.own ? "  ·  your card" : "");
+  const face = document.createElement("button");
+  face.className = "flip-card" + (Flip.flipped ? " flipped" : "");
+  face.setAttribute("aria-label", Flip.flipped ? "Answer side. Click to see the question." : "Question side. Click to see the answer.");
+  const side = document.createElement("div");
+  side.className = Flip.flipped ? "quiz-back" : "quiz-front";
+  side.textContent = Flip.flipped ? card.back : (card.kind === "pair" ? card.front : card.front);
+  const tip = document.createElement("div");
+  tip.className = "muted";
+  tip.textContent = Flip.flipped ? (card.kind === "blank" ? card.source : "Answer") : "Click to flip";
+  face.append(side, tip);
+  face.addEventListener("click", () => { Flip.flipped = !Flip.flipped; drawQuiz(); });
+  const buttons = document.createElement("div");
+  buttons.className = "quiz-buttons";
+  const prev = button("← Back", "ghost", () => { Flip.i--; Flip.flipped = false; drawQuiz(); });
+  prev.disabled = Flip.i === 0;
+  const next = button("Next →", "", () => { Flip.i++; Flip.flipped = false; drawQuiz(); });
+  next.disabled = Flip.i >= deck.length - 1;
+  const shuffle = button(Flip.order ? "In order" : "Shuffle", "ghost", () => {
+    Flip.order = Flip.order ? null : pickRound(Quiz.cards, {}, quizToday(), { size: Quiz.cards.length, newCount: Quiz.cards.length });
+    Flip.i = 0; Flip.flipped = false; drawQuiz();
+  });
+  buttons.append(prev, next, shuffle);
+  if (note) buttons.append(button("Open the note", "ghost", () => { $("quiz-dialog").close(); openNoteAnywhere(note); }));
+  body.append(where, face, buttons);
+  body.focus();
+}
 
 function drawQuiz() {
   const body = $("quiz-body");
   body.innerHTML = "";
   $("quiz-title").textContent = Quiz.title;
+  if (Quiz.mode === "flip") {
+    const c = Quiz.cards.filter(x => x.own).length;
+    $("quiz-stats").textContent = `${Quiz.cards.length} cards` + (c ? ` · ${c} written by you` : "");
+    drawFlip(body);
+    return;
+  }
   const counts = quizCounts(Quiz.cards, App.quiz, quizToday());
   $("quiz-stats").textContent = `${counts.learned} of ${counts.total} cards learned · ${counts.due} due · ${counts.fresh} new`;
 
@@ -176,10 +234,19 @@ function quizButton(notes, title, cls = "side-week side-quiz") {
 function setUpQuiz() {
   const dlg = $("quiz-dialog");
   $("quiz-close").addEventListener("click", () => dlg.close());
+  $("mode-quiz").addEventListener("click", () => setMode("quiz"));
+  $("mode-flip").addEventListener("click", () => setMode("flip"));
   dlg.addEventListener("close", () => App.render());   // update the "due" counts
   document.addEventListener("keydown", e => {   // on the page, because redrawing a card moves the focus
     if (!dlg.open) return;
     if (e.target.tagName === "TEXTAREA" && !e.target.disabled) return;   // typing an answer
+    if (Quiz.mode === "flip") {
+      if (e.key === " " || e.key === "Enter") { if (e.target.tagName === "BUTTON" && !e.target.classList.contains("flip-card")) return; e.preventDefault(); Flip.flipped = !Flip.flipped; drawQuiz(); }
+      const deck = Flip.order || Quiz.cards;
+      if (e.key === "ArrowRight" && Flip.i < deck.length - 1) { Flip.i++; Flip.flipped = false; drawQuiz(); }
+      if (e.key === "ArrowLeft" && Flip.i > 0) { Flip.i--; Flip.flipped = false; drawQuiz(); }
+      return;
+    }
     const buttons = [...dlg.querySelectorAll(".quiz-buttons button")];
     if (e.key === " " && !/^(BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); const s = buttons.find(b => b.textContent === "Show answer"); if (s) s.click(); }
     if (e.key === "1") { const b = dlg.querySelector(".quiz-miss"); if (b) b.click(); }

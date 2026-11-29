@@ -32,6 +32,12 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
       if (n.title && n.title !== match.title) { match.title = n.title; changed = true; }
       // a backup brings its sticky notes back; a class file (no sticky) never removes yours
       if (n.sticky && n.sticky !== match.sticky) { match.sticky = n.sticky; match.stickyOn = n.stickyOn; changed = true; }
+      // ...and its flash cards: any card you don't have yet is added, yours are never removed
+      if (Array.isArray(n.cards) && n.cards.length) {
+        const have = new Set((match.cards || []).map(c => c.id));
+        const extra = n.cards.filter(c => c && !have.has(c.id));
+        if (extra.length) { match.cards = [...(match.cards || []), ...extra]; changed = true; }
+      }
       // corrected dates in the file win (only the date labels change, never your words)
       if (n.date && n.date !== match.date) { match.date = n.date; changed = true; }
       if (n.dateEnd !== undefined && n.dateEnd !== match.dateEnd) { match.dateEnd = n.dateEnd; changed = true; }

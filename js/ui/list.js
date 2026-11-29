@@ -114,13 +114,20 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     stickyBtn.addEventListener("click", () => sticky.openEditor());
     actions.append(stickyBtn);
 
+    const cards = cardsBox(note);
+    const cardsBtn = document.createElement("button");
+    cardsBtn.className = "small ghost";
+    cardsBtn.textContent = (note.cards || []).length ? `🃏 Flash cards (${note.cards.length})` : "🃏 Flash cards";
+    cardsBtn.addEventListener("click", () => cards.toggle());
+    actions.append(cardsBtn);
+
     const del = document.createElement("button");
     del.className = "small delete";
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteNote(note.id));
     actions.append(del);
 
-    inside.append(sticky, actions, body);
+    inside.append(sticky, actions, cards, body);
     const also = seeAlsoBox(note);   // related lessons, worked out when the note is first opened
     if (also) inside.append(also);
     box.append(inside);

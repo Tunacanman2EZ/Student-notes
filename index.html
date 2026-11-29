@@ -173,10 +173,14 @@
           <h2 id="quiz-title">Quiz</h2>
           <div id="quiz-stats" class="muted"></div>
         </div>
-        <button id="quiz-close" class="ghost small" aria-label="Close the quiz">✕</button>
+        <div class="quiz-modes">
+          <button id="mode-quiz" class="small" aria-pressed="true">Quiz</button>
+          <button id="mode-flip" class="ghost small" aria-pressed="false">Flip cards</button>
+          <button id="quiz-close" class="ghost small" aria-label="Close the quiz">✕</button>
+        </div>
       </div>
       <div id="quiz-body" tabindex="-1"></div>
-      <p class="muted quiz-keys">Keys: H hint · Space shows the answer · 1 missed it · 2 knew it · Esc closes</p>
+      <p class="muted quiz-keys" id="quiz-keys">Keys: H hint · Space shows the answer · 1 missed it · 2 knew it · Esc closes</p>
     </dialog>
     <input id="compare-file" type="file" accept=".json,application/json" multiple hidden>
 
@@ -237,6 +241,7 @@
   <script src="js/ui/related.js"></script>
   <script src="js/ui/sticky.js"></script>
   <script src="js/ui/quiz.js"></script>
+  <script src="js/ui/cards.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

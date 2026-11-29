@@ -20,7 +20,8 @@ Open the app's page (or download this repo and double-click `index.html`), then:
    Open a note to see **See also**: the 3 most related lessons, from any class.
    Click **📝 Sticky note** to add your own words to any lesson. Stickies are never shared.
 4. **🧠 Quiz** (in the sidebar, or on a Week page): flash cards made from your own notes. Cards you
-   know come back days later; cards you miss come back tomorrow. Your progress is never shared.
+   know come back days later; cards you miss come back tomorrow. Stuck? Ask for a hint. Write your own cards
+   with **🃏 Flash cards** on any note, and look through them all with **Flip cards**. Never shared.
 5. **Study a week:** in the sidebar, open a class and click a week. Each lesson shows its short summary,
    and you tick it off when you've studied it.
 6. **Open a lesson:** a note with a link shows a button. **Open lesson** goes to the lesson on your school's site,
