@@ -32,6 +32,8 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
       if (n.title && n.title !== match.title) { match.title = n.title; changed = true; }
       // a backup brings its sticky notes back; a class file (no sticky) never removes yours
       if (n.sticky && n.sticky !== match.sticky) { match.sticky = n.sticky; match.stickyOn = n.stickyOn; changed = true; }
+      // a class file's struggle cards are the checked list: they replace the old list
+      if (Array.isArray(n.struggles) && JSON.stringify(n.struggles) !== JSON.stringify(match.struggles)) { match.struggles = n.struggles; changed = true; }
       // ...and its flash cards: any card you don't have yet is added, yours are never removed
       if (Array.isArray(n.cards) && n.cards.length) {
         const have = new Set((match.cards || []).map(c => c.id));

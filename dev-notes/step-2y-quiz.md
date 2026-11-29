@@ -54,3 +54,19 @@ Across all 17 classes in the vault (558 lessons): **5,233 cards** (2,703 fill-in
 1,820 question-and-answer pairs, 710 code cards), plus any you write yourself.
 A round has the due cards plus up to 10 new ones, so the pile never buries you: press
 **Next round** for more.
+
+## Struggle cards first, and only cards that matter
+- **Struggle cards:** written from real mistakes in your lessons (yours or the tutor's), each with a
+  hint and a "Why it matters" line. They live in the class file (`struggles` on each note) and come
+  first in every round. BE106 has 48. Loading a newer class file updates them.
+- **Order of new cards:** struggles, then your own cards and stickies, then CORRECTION lines, then
+  code, then key points, then the rest.
+- **Cards you keep missing:** missed twice or more = flagged, shown first when due, and the card says
+  how many times.
+- **👎 Bad card:** hides a dumb or wrong card for good (the note itself doesn't change).
+- **Quality rules** (from SuperMemo's "20 rules of formulating knowledge": one specific fact per card,
+  enough context, no long lists): blanks never hide an everyday word or cut a word in half, fronts
+  must be specific, long list answers and lines about your own project are dropped, and the same
+  line in two lessons makes one card. Every card names the real lesson it came from.
+- **Hints are cues:** a struggle card's own hint; for one word, what kind it is and its first letter;
+  for longer answers, the key words. Hint 2 shows the first third of the answer.
