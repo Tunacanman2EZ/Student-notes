@@ -173,9 +173,18 @@
         <h2>Saved notes (<span id="count">0</span>)</h2>
         <div class="card-head-tools">
           <span id="result-count" class="muted"></span>
+          <button id="scoreboard-download" class="ghost small" title="Download the questions you marked, for the search scoreboard" hidden>Scoreboard</button>
           <button id="open-all" class="ghost small">Open all</button>
           <button id="close-all" class="ghost small">Close all</button>
         </div>
+      </div>
+      <!-- ASK MY NOTES: shown when the search is a question. Every line is copied from a note, never written. -->
+      <div id="ask-box" hidden>
+        <div class="ask-head">
+          <strong>From your notes</strong>
+          <span class="muted">Lines copied from your notes, with the lesson each came from.</span>
+        </div>
+        <div id="ask-lines"></div>
       </div>
       <div id="note-list"></div>
       <p id="empty-message" class="muted" hidden></p>
@@ -194,6 +203,7 @@
   <script src="js/core/share.js"></script>
   <script src="js/core/library.js"></script>
   <script src="js/core/compare.js"></script>
+  <script src="js/core/ask.js"></script>
   <script src="js/data/store.js"></script>
   <script src="js/state.js"></script>
   <script src="js/ui/codebox.js"></script>
@@ -208,6 +218,7 @@
   <script src="js/ui/sidebar.js"></script>
   <script src="js/ui/week.js"></script>
   <script src="js/ui/compare.js"></script>
+  <script src="js/ui/ask.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

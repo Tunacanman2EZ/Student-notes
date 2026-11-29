@@ -4,7 +4,7 @@
 //      Put words in quotes to find them together: "status code" finds that exact phrase.
 //   2. Close: small words like "how", "the", "my" are skipped, and each word may match a
 //      close form ("migrations" for "migration") or a one-letter typo ("migartion").
-//   3. Most words: for a question with 3 or more real words, a note may miss one of them.
+//   3. Most words: for a question with 3 or more real words, a note may miss one in three of them.
 // Looks in the title, the topic ("Week 9 · Lesson 2"), the class name, the refined notes and your original.
 // Ranking: a word counts more when it's rare across your notes, and more in the title or topic.
 // Speed: each note is read once and remembered, so typing doesn't re-read thousands of words.
@@ -21,7 +21,7 @@ function parseQuery(query) {
   const re = /"([^"]+)"|(\S+)/g;
   let m;
   while ((m = re.exec(normalize(query)))) {
-    const t = (m[1] || m[2]).trim();
+    const t = m[1] ? m[1].trim() : m[2].replace(/[?!.,;:]+$/, "");   // "table?" → "table" (quoted words stay as typed)
     if (t) terms.push(t);
   }
   return terms;
@@ -55,7 +55,7 @@ const MISS_COST = 12;  // a close match missing one of your words ranks lower, b
 const SMALL_WORDS = new Set(("a an the and or but of to in on at for from by with as is are was were be been " +
   "it its this that these those i me my we our you your he she they them do does did doing done " +
   "how what why when where which who whom can could should would will shall may might must " +
-  "if then so than there here about into over just very got make").split(" "));
+  "if then so than there here about into over just very got make between difference explain tell meaning").split(" "));
 
 // ---------- remembering each note (speed) ----------
 // A note's searchable text is built once and kept until the note changes.
@@ -205,7 +205,7 @@ function searchNotes(notes, query, className = "") {
   const close = () => (closeList ||= realTerms.map(t => closeForms(t, lib)));
   const tries = [
     () => ({ list: realTerms.map(t => [t]), exact: true, allowMiss: 0 }),
-    () => ({ list: close(), exact: false, allowMiss: realTerms.length >= 3 ? 1 : 0 }),
+    () => ({ list: close(), exact: false, allowMiss: realTerms.length >= 3 ? Math.max(1, Math.floor(realTerms.length / 3)) : 0 }),
   ];
 
   // Exact matches come first. If there are only a few, close matches are added under them.

@@ -14,7 +14,9 @@ Open the app's page (or download this repo and double-click `index.html`), then:
 2. **＋ Add notes**: paste a whole class. It's split into one note per lesson automatically.
    Or use **Backup → Load a file** to load a notes file.
    Want to try it first? Load the files in `examples/`, a small made-up course.
-3. **Search** at the top (press **/**), or pick a class from the dropdown.
+3. **Search** at the top (press **/**), or pick a class from the dropdown. Typos and plurals still find
+   close matches. **Ask a question** ("why do I get a 405?") and the best lines from your notes show above
+   the results, each with its lesson. Every line is copied from a note, never made up.
 4. **Study a week:** in the sidebar, open a class and click a week. Each lesson shows its short summary,
    and you tick it off when you've studied it.
 5. **Open a lesson:** a note with a link shows a button. **Open lesson** goes to the lesson on your school's site,

@@ -375,3 +375,14 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .library-lessons { margin-top: 10px; display: grid; gap: 6px; }
 .library-lesson summary { cursor: pointer; padding: 4px 0; }
 .library-by { margin: 8px 0 4px; }
+
+/* Ask my notes: the answer box above the results */
+#ask-box[hidden], #scoreboard-download[hidden] { display: none; }
+#ask-box { border: 1px solid var(--border-2); border-radius: var(--radius); padding: var(--gap); margin-bottom: var(--gap); background: var(--surface-2); }
+.ask-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: calc(var(--gap) / 2); }
+.ask-line { border-left: 3px solid var(--accent); padding: 6px 0 6px 12px; margin: 10px 0; }
+.ask-line.is-fix { border-left-color: var(--good); }
+.ask-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ask-foot button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-card-bar { padding: 0 12px 10px 40px; }

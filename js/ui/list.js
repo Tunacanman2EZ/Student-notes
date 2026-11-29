@@ -206,6 +206,7 @@ function renderList(skipList = false) {
   fillClassDropdown();
   if (skipList) {   // on the Week page: just keep the toolbar and panels up to date
     $("result-count").textContent = "";
+    $("ask-box").hidden = true;
     renderClassesPanel();
     if ($("storage-info")) showStorageInfo();
     showBackupReminder();
@@ -221,6 +222,8 @@ function renderList(skipList = false) {
 
   const open = terms.length > 0 && results.length <= MAX_AUTO_OPEN;
   for (const r of results) list.append(noteCard(r.note, { terms: r.terms && r.terms.length ? r.terms : terms, snippet: r.snippet, where: r.where, open }));
+
+  renderAsk(View.query, terms.length ? results : []);
 
   const total = View.className ? App.notes.filter(n => n.className === View.className).length : App.notes.length;
   const closeCount = results.filter(r => r.close).length;

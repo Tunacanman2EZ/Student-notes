@@ -10,6 +10,7 @@ const { findDates } = require("../js/core/dates.js");
 const { splitClass, piecesMatch, removeFacebookJunk, findLink, cleanTitle, linkLabel } = require("../js/core/split.js");
 const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core/merge.js");
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
+const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
@@ -141,6 +142,34 @@ check("search sees an edited note", () => {
   assert.equal(searchNotes(n, "brandnew").length, 0);
   n[0].refined = "brandnew words";
   assert.equal(searchNotes(n, "brandnew").length, 1);
+});
+check("a question mark doesn't stick to the last word", () => assert.deepEqual(parseQuery("why the table?"), ["why", "the", "table"]));
+check("ask: questions are spotted", () => {
+  assert.ok(looksLikeQuestion("why did my migration drop the user table"));
+  assert.ok(looksLikeQuestion("jwt token expiry?"));
+  assert.ok(!looksLikeQuestion("jwt expiry"));
+});
+check("ask: passages keep their section and split list lines", () => {
+  const p = passagesOf("IN PLAIN WORDS\nA short summary.\n\nCORRECTION\n1. First fix.\n2. Second fix.");
+  assert.deepEqual(p.map(x => [x.section, x.text]), [["IN PLAIN WORDS", "A short summary."], ["CORRECTION", "1. First fix."], ["CORRECTION", "2. Second fix."]]);
+});
+check("ask: a code box stays one passage", () => assert.equal(passagesOf("```python\nx = 1\n\ny = 2\n```").length, 1));
+check("ask: answer lines are copied word for word, with their lesson", () => {
+  const notes = [{ id: "h", className: "X", title: "Hashing", text: "", refined: "IN PLAIN WORDS\nNever store a password, only a one-way hash.\n\nKEY POINTS\n- Cats are nice." }];
+  const a = answerFrom(searchNotes(notes, "why hash passwords?"));
+  assert.equal(a.length, 1);
+  assert.equal(a[0].text, "Never store a password, only a one-way hash.");
+  assert.equal(a[0].note.id, "h");
+});
+check("ask: a correction line beats a plain one", () => {
+  const notes = [{ id: "c", className: "X", title: "t", text: "", refined: "IN PLAIN WORDS\nToken expiry is one hour.\n\nCORRECTION\n- Token expiry is really 60 seconds." }];
+  assert.equal(answerFrom(searchNotes(notes, "what is token expiry?"))[0].section, "CORRECTION");
+});
+check("ask: marking an answer builds scoreboard questions without doubles", () => {
+  let list = addScoreboardQuestion([], " why 405 ", "a");
+  list = addScoreboardQuestion(list, "why 405", "a");
+  list = addScoreboardQuestion(list, "why 405", "b");
+  assert.deepEqual(list, [{ q: "why 405", want: ["a", "b"] }]);
 });
 check("snippet shows the text around the match", () => assert.ok(makeSnippet("a ".repeat(200) + "TARGET word", ["target"]).includes("TARGET word")));
 check("search never changes notes", () => {
