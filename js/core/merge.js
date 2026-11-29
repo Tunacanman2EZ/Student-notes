@@ -30,6 +30,14 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
       let changed = false;
       if (n.refined && n.refined !== match.refined) { match.refined = n.refined; changed = true; }
       if (n.title && n.title !== match.title) { match.title = n.title; changed = true; }
+      // a backup brings its sticky notes back; a class file (no sticky) never removes yours
+      if (n.sticky && n.sticky !== match.sticky) { match.sticky = n.sticky; match.stickyOn = n.stickyOn; changed = true; }
+      // ...and its flash cards: any card you don't have yet is added, yours are never removed
+      if (Array.isArray(n.cards) && n.cards.length) {
+        const have = new Set((match.cards || []).map(c => c.id));
+        const extra = n.cards.filter(c => c && !have.has(c.id));
+        if (extra.length) { match.cards = [...(match.cards || []), ...extra]; changed = true; }
+      }
       // corrected dates in the file win (only the date labels change, never your words)
       if (n.date && n.date !== match.date) { match.date = n.date; changed = true; }
       if (n.dateEnd !== undefined && n.dateEnd !== match.dateEnd) { match.dateEnd = n.dateEnd; changed = true; }
@@ -44,8 +52,13 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
 
 // The backup file you download: every note, your classes and profile, plus a label saying what made it.
 // version 2 = has classes. Older apps and class files (version 1) still load fine.
-function makeBackup(notes, classes = [], profile = null, progress = null) {
-  return JSON.stringify({ app: "notes-vault", version: 2, savedOn: new Date().toISOString(), profile, classes, progress, notes }, null, 2);
+function makeBackup(notes, classes = [], profile = null, progress = null, quiz = null) {
+  return JSON.stringify({ app: "notes-vault", version: 2, savedOn: new Date().toISOString(), profile, classes, progress, quiz, notes }, null, 2);
+}
+
+// A backup made by this app also carries your quiz boxes.
+function readBackupQuiz(fileText) {
+  try { const p = JSON.parse(fileText); return p && p.quiz && typeof p.quiz === "object" ? p.quiz : {}; } catch { return {}; }
 }
 
 // A backup made by this app also carries your checkmarks.
@@ -71,4 +84,4 @@ if (typeof findOrMakeClass === "undefined" && typeof require !== "undefined") {
   var { findOrMakeClass } = require("./classes.js");
 }
 
-if (typeof module !== "undefined") module.exports = { readNotesFile, mergeNotes, makeBackup, readBackupClasses, readBackupProgress, sortNotes };
+if (typeof module !== "undefined") module.exports = { readNotesFile, mergeNotes, makeBackup, readBackupClasses, readBackupProgress, readBackupQuiz, sortNotes };

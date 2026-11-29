@@ -14,15 +14,22 @@ Open the app's page (or download this repo and double-click `index.html`), then:
 2. **＋ Add notes**: paste a whole class. It's split into one note per lesson automatically.
    Or use **Backup → Load a file** to load a notes file.
    Want to try it first? Load the files in `examples/`, a small made-up course.
-3. **Search** at the top (press **/**), or pick a class from the dropdown.
-4. **Study a week:** in the sidebar, open a class and click a week. Each lesson shows its short summary,
+3. **Search** at the top (press **/**), or pick a class from the dropdown. Typos and plurals still find
+   close matches. **Ask a question** ("why do I get a 405?") and the best lines from your notes show above
+   the results, each with its lesson. Every line is copied from a note, never made up.
+   Open a note to see **See also**: the 3 most related lessons, from any class.
+   Click **📝 Sticky note** to add your own words to any lesson. Stickies are never shared.
+4. **🧠 Quiz** (in the sidebar, or on a Week page): flash cards made from your own notes. Cards you
+   know come back days later; cards you miss come back tomorrow. Stuck? Ask for a hint. Write your own cards
+   with **🃏 Flash cards** on any note, and look through them all with **Flip cards**. Never shared.
+5. **Study a week:** in the sidebar, open a class and click a week. Each lesson shows its short summary,
    and you tick it off when you've studied it.
-5. **Open a lesson:** a note with a link shows a button. **Open lesson** goes to the lesson on your school's site,
+6. **Open a lesson:** a note with a link shows a button. **Open lesson** goes to the lesson on your school's site,
    **▶ Watch** opens a video, and **Open link** opens anything else.
-6. **Back up** whenever the amber dot shows. Your notes only live in your browser.
-7. **Share** notes with other students: open **Share**, pick a class, tick lessons, download the share file,
+7. **Back up** whenever the amber dot shows. Your notes only live in your browser.
+8. **Share** notes with other students: open **Share**, pick a class, tick lessons, download the share file,
    and upload it to [`contributions/`](contributions/) (GitHub makes a pull request for you).
-8. **Compare** with classmates: open a class and click **⇄ Compare**. See lessons classmates have that you don't,
+9. **Compare** with classmates: open a class and click **⇄ Compare**. See lessons classmates have that you don't,
    and any lesson side by side with a classmate's version, with **What's new to you** (only the lines you don't have).
    It uses the shared library on the website, or a share file a classmate sends you.
 

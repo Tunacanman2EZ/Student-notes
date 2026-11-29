@@ -51,7 +51,7 @@ function renderWeek() {
   openAll.className = "ghost small";
   openAll.textContent = "Open all lessons";
   openAll.addEventListener("click", () => { for (const f of page.querySelectorAll(".lesson")) f.openFull(true); });
-  buttons.append(back, markAll, openAll);
+  buttons.append(back, markAll, openAll, quizButton(g.notes, `${cls.name} · ${group}`, "small"));
 
   head.append(title, sub, bar, pText, buttons);
   page.append(head);

@@ -39,6 +39,13 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     s.textContent = snippet;
     left.append(s);
   }
+  let preview = stickyPreview(note);
+  if (preview) left.append(preview);
+  const showPreview = () => {   // after a sticky is saved, the closed card's yellow line follows
+    if (preview) preview.remove();
+    preview = stickyPreview(note);
+    if (preview) left.append(preview);
+  };
   head.append(arrow, left);
   box.append(head);
   highlightTerms(left, terms);
@@ -100,13 +107,29 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     });
     actions.append(lock);
 
+    const sticky = stickyBox(note, showPreview);
+    const stickyBtn = document.createElement("button");
+    stickyBtn.className = "small ghost";
+    stickyBtn.textContent = "📝 Sticky note";
+    stickyBtn.addEventListener("click", () => sticky.openEditor());
+    actions.append(stickyBtn);
+
+    const cards = cardsBox(note);
+    const cardsBtn = document.createElement("button");
+    cardsBtn.className = "small ghost";
+    cardsBtn.textContent = (note.cards || []).length ? `🃏 Flash cards (${note.cards.length})` : "🃏 Flash cards";
+    cardsBtn.addEventListener("click", () => cards.toggle());
+    actions.append(cardsBtn);
+
     const del = document.createElement("button");
     del.className = "small delete";
     del.textContent = "Delete";
     del.addEventListener("click", () => deleteNote(note.id));
     actions.append(del);
 
-    inside.append(actions, body);
+    inside.append(sticky, actions, cards, body);
+    const also = seeAlsoBox(note);   // related lessons, worked out when the note is first opened
+    if (also) inside.append(also);
     box.append(inside);
     // Searching found the words only in your original? Open that tab first.
     show(note.refined && where !== "original" ? "refined" : "original");
@@ -206,6 +229,7 @@ function renderList(skipList = false) {
   fillClassDropdown();
   if (skipList) {   // on the Week page: just keep the toolbar and panels up to date
     $("result-count").textContent = "";
+    $("ask-box").hidden = true;
     renderClassesPanel();
     if ($("storage-info")) showStorageInfo();
     showBackupReminder();
@@ -220,10 +244,14 @@ function renderList(skipList = false) {
   }
 
   const open = terms.length > 0 && results.length <= MAX_AUTO_OPEN;
-  for (const r of results) list.append(noteCard(r.note, { terms, snippet: r.snippet, where: r.where, open }));
+  for (const r of results) list.append(noteCard(r.note, { terms: r.terms && r.terms.length ? r.terms : terms, snippet: r.snippet, where: r.where, open }));
+
+  renderAsk(View.query, terms.length ? results : []);
 
   const total = View.className ? App.notes.filter(n => n.className === View.className).length : App.notes.length;
-  $("result-count").textContent = terms.length ? `${results.length} of ${total} notes` : `${total} notes`;
+  const closeCount = results.filter(r => r.close).length;
+  $("result-count").textContent = !terms.length ? `${total} notes`
+    : `${results.length} of ${total} notes` + (closeCount ? ` (${closeCount} close match${closeCount === 1 ? "" : "es"} at the end)` : "");
   const empty = $("empty-message");
   empty.hidden = results.length > 0;
   empty.textContent = !App.notes.length ? "No notes yet. Open \"Add notes\" above to paste your first class."

@@ -10,6 +10,10 @@ const { findDates } = require("../js/core/dates.js");
 const { splitClass, piecesMatch, removeFacebookJunk, findLink, cleanTitle, linkLabel } = require("../js/core/split.js");
 const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core/merge.js");
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
+const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
+const { relatedNotes } = require("../js/core/related.js");
+const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor } = require("../js/core/quiz.js");
+const { buildContribution } = require("../js/core/share.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
@@ -122,6 +126,173 @@ check("found in refined → open the Refined tab", () => assert.equal(searchNote
 check("title matches rank first", () => {
   const two = [{ ...lib[1], id: "a", title: "x", text: "hashing" }, { ...lib[1], id: "b" }];
   assert.deepEqual(searchNotes(two, "hashing").map(r => r.note.id), ["b", "a"]);
+});
+check("a one-letter typo still finds the note, marked close", () => {
+  const r = searchNotes(lib, "scrpyt");
+  assert.deepEqual(r.map(x => x.note.id), ["2"]);
+  assert.equal(r[0].close, true);
+  assert.deepEqual(r[0].terms, ["scrypt"]);
+});
+check("small words in a question are skipped", () => assert.deepEqual(searchNotes(lib, "how is the scrypt").map(r => r.note.id), ["2"]));
+check("plural finds singular", () => assert.deepEqual(searchNotes(lib, "results").map(r => r.note.id), ["3"]));
+check("a close match never ranks above an exact one", () => {
+  const two = [{ id: "e", className: "X", title: "hashes", text: "", refined: "" }, { id: "c", className: "X", title: "hash", text: "", refined: "" }];
+  const r = searchNotes(two, "hashes");
+  assert.deepEqual(r.map(x => [x.note.id, x.close]), [["e", false], ["c", true]]);
+});
+check("search sees an edited note", () => {
+  const n = [{ id: "z", className: "X", title: "old", text: "", refined: "" }];
+  assert.equal(searchNotes(n, "brandnew").length, 0);
+  n[0].refined = "brandnew words";
+  assert.equal(searchNotes(n, "brandnew").length, 1);
+});
+check("a question mark doesn't stick to the last word", () => assert.deepEqual(parseQuery("why the table?"), ["why", "the", "table"]));
+check("ask: questions are spotted", () => {
+  assert.ok(looksLikeQuestion("why did my migration drop the user table"));
+  assert.ok(looksLikeQuestion("jwt token expiry?"));
+  assert.ok(!looksLikeQuestion("jwt expiry"));
+});
+check("ask: passages keep their section and split list lines", () => {
+  const p = passagesOf("IN PLAIN WORDS\nA short summary.\n\nCORRECTION\n1. First fix.\n2. Second fix.");
+  assert.deepEqual(p.map(x => [x.section, x.text]), [["IN PLAIN WORDS", "A short summary."], ["CORRECTION", "1. First fix."], ["CORRECTION", "2. Second fix."]]);
+});
+check("ask: a code box stays one passage", () => assert.equal(passagesOf("```python\nx = 1\n\ny = 2\n```").length, 1));
+check("ask: answer lines are copied word for word, with their lesson", () => {
+  const notes = [{ id: "h", className: "X", title: "Hashing", text: "", refined: "IN PLAIN WORDS\nNever store a password, only a one-way hash.\n\nKEY POINTS\n- Cats are nice." }];
+  const a = answerFrom(searchNotes(notes, "why hash passwords?"));
+  assert.equal(a.length, 1);
+  assert.equal(a[0].text, "Never store a password, only a one-way hash.");
+  assert.equal(a[0].note.id, "h");
+});
+check("ask: a correction line beats a plain one", () => {
+  const notes = [{ id: "c", className: "X", title: "t", text: "", refined: "IN PLAIN WORDS\nToken expiry is one hour.\n\nCORRECTION\n- Token expiry is really 60 seconds." }];
+  assert.equal(answerFrom(searchNotes(notes, "what is token expiry?"))[0].section, "CORRECTION");
+});
+check("ask: marking an answer builds scoreboard questions without doubles", () => {
+  let list = addScoreboardQuestion([], " why 405 ", "a");
+  list = addScoreboardQuestion(list, "why 405", "a");
+  list = addScoreboardQuestion(list, "why 405", "b");
+  assert.deepEqual(list, [{ q: "why 405", want: ["a", "b"] }]);
+});
+// ---------- see also ----------
+const relLib = [
+  { id: "jwt1", className: "A: Auth", title: "Issuing a token", refined: "jwt token signed with a secret, exp claim, sub claim, payload" },
+  { id: "jwt2", className: "B: Project", title: "Login and JWT", refined: "login returns a jwt token; exp claim and sub claim in the payload, signed" },
+  { id: "jwt2-chat", className: "B: Project", title: "Login and JWT (chat)", refined: "login returns a jwt token; exp claim and sub claim in the payload, signed" },
+  { id: "css", className: "C: Web", title: "Box model", refined: "margin padding border content width" },
+  { id: "css2", className: "C: Web", title: "Layout", refined: "flexbox grid margin padding" },
+  { id: "py", className: "D: Python", title: "Loops", refined: "for loop range accumulator" },
+];
+check("see also: finds the note on the same topic", () => assert.equal(relatedNotes(relLib, relLib[0])[0].note.id, "jwt2"));
+check("see also: says which words connect them", () => assert.ok(relatedNotes(relLib, relLib[0])[0].words.includes("jwt")));
+check("see also: never itself or its own chat twin", () => {
+  const ids = relatedNotes(relLib, relLib[1]).map(r => r.note.id);
+  assert.ok(!ids.includes("jwt2") && !ids.includes("jwt2-chat"));
+});
+check("see also: nothing in common, nothing shown", () => assert.deepEqual(relatedNotes(relLib, relLib[5]), []));
+check("see also: a note not in the list gets nothing", () => assert.deepEqual(relatedNotes(relLib, { id: "x" }), []));
+// ---------- sticky notes ----------
+check("sticky: search finds words in your sticky note", () => {
+  const n = [{ id: "s", className: "X", title: "Hashing", text: "a", refined: "b", sticky: "ask the teacher about pepper" }];
+  assert.deepEqual(searchNotes(n, "pepper").map(r => r.note.id), ["s"]);
+});
+check("sticky: Ask shows your sticky note first", () => {
+  const n = [{ id: "s", className: "X", title: "t", text: "", refined: "CORRECTION\n- token expiry is 60 seconds here.", sticky: "token expiry tripped me up: log in again before testing" }];
+  const a = answerFrom(searchNotes(n, "why does token expiry fail?"));
+  assert.equal(a[0].section, "MY STICKY NOTE");
+});
+check("sticky: loading a backup brings stickies back, a class file never removes them", () => {
+  const mine = [{ id: "1", className: "X", topic: "L1", text: "t", sticky: "mine" }];
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t" }]);
+  assert.equal(mine[0].sticky, "mine");
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", sticky: "from backup", stickyOn: "2026-11-28" }]);
+  assert.equal(mine[0].sticky, "from backup");
+});
+check("sticky: never goes into a share file (nor your flash cards)", () => {
+  const notes = [{ id: "1", classId: "x", className: "X: Y", topic: "Week 1 · Lesson 1", title: "t", text: "lesson words", refined: "lesson words", sticky: "my secret sticky", cards: [{ id: "c", front: "secret front", back: "secret back" }] }];
+  const file = buildContribution({ notes, cls: { id: "x", name: "X: Y" }, profile: { displayName: "A" }, pickedIds: ["1"], includeOriginals: true });
+  assert.ok(!JSON.stringify(file).includes("my secret sticky") && !JSON.stringify(file).includes("secret front"));
+});
+// ---------- quiz ----------
+const quizNote = { id: "q1", className: "X: Auth", title: "Token expiry", sticky: "Log in again before every test run",
+  refined: "IN PLAIN WORDS\nExpiry limits how long a stolen token works. Short sentence.\n\nCODE\n```python\nx = 1\n```\n\nKEY POINTS\n- 401 = who are you?\n- ExpiredSignatureError must be caught before PyJWTError.\n\nCORRECTION\n1. The lifetime was 60 seconds in Production too." };
+check("quiz: cards come from stickies, key points, corrections and plain words, not code", () => {
+  const lines = cardLines(quizNote).map(l => l.section);
+  assert.deepEqual(lines, ["MY STICKY NOTE", "IN PLAIN WORDS", "KEY POINTS", "KEY POINTS", "CORRECTION"]);
+});
+check("quiz: 'A = B' becomes a front and a back", () => {
+  const c = makeCard(quizNote, { text: "401 = who are you?", section: "KEY POINTS" });
+  assert.deepEqual([c.kind, c.front, c.back], ["pair", "401", "who are you?"]);
+});
+check("quiz: other lines hide the key word", () => {
+  const c = makeCard(quizNote, { text: "ExpiredSignatureError must be caught before PyJWTError.", section: "KEY POINTS" });
+  assert.equal(c.kind, "blank");
+  assert.ok(c.front.includes("_____") && c.source.includes(c.back));
+});
+check("quiz: code words win, then acronyms, then numbers", () => {
+  assert.equal(keyWord("check PRAGMA table_info(user) here"), "table_info(user)");
+  assert.equal(keyWord("the JWT carries the user id"), "JWT");
+  assert.equal(keyWord("a duplicate email answers 409 here"), "409");
+});
+check("quiz: a card keeps its id when the note changes elsewhere", () => {
+  const a = makeCards([quizNote]).map(c => c.id);
+  const b = makeCards([{ ...quizNote, refined: quizNote.refined + "\n\nKEY POINTS\n- A brand new point was added." }]).map(c => c.id);
+  assert.ok(a.every(id => b.includes(id)));
+});
+check("quiz: knew it moves up a box, missed goes back to box 1 for tomorrow", () => {
+  const card = { id: "c" };
+  let st = grade({}, card, true, "2026-11-28");
+  assert.deepEqual([st.c.box, st.c.due], [1, "2026-11-29"]);
+  st = grade(st, card, true, "2026-11-29");
+  assert.deepEqual([st.c.box, st.c.due], [2, "2026-12-02"]);
+  st = grade(st, card, false, "2026-12-02");
+  assert.deepEqual([st.c.box, st.c.due], [1, "2026-12-03"]);
+});
+check("quiz: hint 1 shows the shape, hint 2 the first half, never the whole answer", () => {
+  assert.equal(hintFor({ back: "practice" }, 1), "p·······  (8 letters)");
+  assert.equal(hintFor({ back: "practice" }, 2), "prac …");
+  assert.ok(!hintFor({ back: "who are you?" }, 2).includes("you?"));
+});
+check("quiz: knew it with a hint keeps the box and comes back tomorrow", () => {
+  let st = grade({}, { id: "c" }, true, "2026-11-28");
+  st = grade(st, { id: "c" }, true, "2026-11-29");
+  st = grade(st, { id: "c" }, true, "2026-12-02", { hinted: true });
+  assert.deepEqual([st.c.box, st.c.due], [2, "2026-12-03"]);
+  assert.equal(grade({}, { id: "n" }, true, "2026-11-28", { hinted: true }).n.box, 1);
+});
+check("flash cards: your own cards join the deck, even past the per-lesson limit", () => {
+  const n = { ...quizNote, cards: [{ id: "a1", front: "What is 409?", back: "Conflict" }] };
+  const own = makeCards([n], 1).filter(c => c.own);
+  assert.deepEqual(own.map(c => [c.kind, c.front, c.back, c.section]), [["pair", "What is 409?", "Conflict", "MY CARD"]]);
+  assert.equal(makeCards([n], 1).length, 2);
+});
+check("flash cards: a welcome lesson's own cards still count", () =>
+  assert.equal(makeCards([{ id: "w", title: "Welcome to X", refined: "KEY POINTS\n- something long enough here", cards: [{ id: "1", front: "f", back: "b" }] }]).length, 1));
+check("flash cards: a backup brings cards back and never removes yours", () => {
+  const mine = [{ id: "1", className: "X", topic: "L1", text: "t", cards: [{ id: "a", front: "f", back: "b" }] }];
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t" }]);
+  assert.equal(mine[0].cards.length, 1);
+  mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", cards: [{ id: "a", front: "f", back: "b" }, { id: "z", front: "f2", back: "b2" }] }]);
+  assert.deepEqual(mine[0].cards.map(c => c.id), ["a", "z"]);
+});
+check("quiz: a code line with a comment asks what it does (or prints)", () => {
+  const n = { id: "k", title: "t", refined: "CODE\n```python\ndb.session.add(team)  # explanation - stage the new team\nprint(len([1, 2]))  # 2\n# just a comment line\n```" };
+  const cards = makeCards([n]);
+  assert.deepEqual(cards.map(c => [c.kind, c.ask, c.front, c.back]), [
+    ["code", "What does this line do?", "db.session.add(team)", "stage the new team"],
+    ["code", "What does this print?", "print(len([1, 2]))", "2"]]);
+});
+check("quiz: the date math crosses months and years", () => assert.equal(addDays("2026-12-25", 14), "2027-01-08"));
+check("quiz: a round has due cards and new ones, never cards due later", () => {
+  const cards = [{ id: "due" }, { id: "later" }, { id: "new1" }, { id: "new2" }];
+  const st = { due: { box: 1, due: "2026-11-28" }, later: { box: 3, due: "2026-12-05" } };
+  const r = pickRound(cards, st, "2026-11-28", { newCount: 1, random: () => 0.5 }).map(c => c.id).sort();
+  assert.deepEqual(r, ["due", "new1"]);
+  assert.deepEqual(quizCounts(cards, st, "2026-11-28"), { total: 4, due: 1, fresh: 2, learned: 1 });
+});
+check("quiz: a typed answer matches when it has the key words", () => {
+  assert.ok(typedMatches("it's a 401 Unauthorized", "401"));
+  assert.ok(!typedMatches("403", "401"));
 });
 check("snippet shows the text around the match", () => assert.ok(makeSnippet("a ".repeat(200) + "TARGET word", ["target"]).includes("TARGET word")));
 check("search never changes notes", () => {

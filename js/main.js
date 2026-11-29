@@ -16,6 +16,7 @@ async function start() {
   App.profile = data.profile;
   App.progress = data.progress || {};
   App.classmates = data.classmates || [];
+  App.quiz = data.quiz || {};
   App.render = renderAll;
   setUpToolbar();
   setUpSidebar();
@@ -25,6 +26,8 @@ async function start() {
   setUpPanels();
   setUpSharePanel();
   setUpCompare();
+  setUpAsk();
+  setUpQuiz();
   if (!App.notes.length) openPanel("library-panel");   // brand new? start with what classmates shared
   App.render();
   askToKeepData();
