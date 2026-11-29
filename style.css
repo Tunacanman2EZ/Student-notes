@@ -485,6 +485,25 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--border-2)
 #tour-bubble p { margin: 6px 0 12px; line-height: 1.45; }
 .tour-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 
+/* Add notes: the 4 steps, warnings in the preview, and "make them nice" after saving */
+.add-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 var(--gap); counter-reset: step; }
+.add-steps li { counter-increment: step; padding: 4px 10px; border: 1px solid var(--border-2); border-radius: 999px; font-size: 0.85rem; color: var(--muted); }
+.add-steps li::before { content: counter(step) ". "; }
+.add-steps li.on { border-color: var(--accent); color: var(--text); }
+.add-what { margin: 4px 0 8px; font-size: 0.9rem; line-height: 1.45; }
+.add-warn { color: #f0d76b; }
+.add-warn[hidden], #add-next[hidden] { display: none; }
+#preview-list .warn { color: #f0d76b; font-size: 0.85rem; }
+#add-next { margin-top: var(--gap); padding-top: var(--gap); border-top: 1px solid var(--border); }
+.add-next-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.add-mode { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: var(--gap); }
+.ai-help { border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: var(--surface-2); padding: 10px 14px; margin-bottom: var(--gap); }
+.ai-help[hidden], #add-boxes[hidden] { display: none; }
+.ai-help p { margin: 6px 0; }
+#preview-list .warn.bad { color: var(--bad); }
+.add-what[hidden] { display: none; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* quiz: pick all cards, struggle cards, or the ones you keep missing */
 .quiz-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .quiz-picker[hidden] { display: none; }
