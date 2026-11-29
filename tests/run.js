@@ -375,9 +375,9 @@ check("practice: a code card gets harder as its box goes up", () => {
   assert.equal(practiceLevel({ id: "p" }, {}), 0);
   assert.equal(solutionCode(card), "x = 5\nprint(x)");
 });
-check("practice level 3 keeps a header line that has no comment above it", () => {
-  const c = { template: "def f():\n    # give back one\n    return ____", solution: "def f():\n    # give back one\n    return 1" };
-  assert.equal(practiceText(c, 3), "def f():\n    # give back one\n    ____");
+check("practice level 3 blanks only the line under each comment", () => {
+  const c = { template: "def f():\n    # give back one\n    return ____\n    print(2)", solution: "def f():\n    # give back one\n    return 1\n    print(2)" };
+  assert.equal(practiceText(c, 3), "def f():\n    # give back one\n    ____\n    print(2)");
   assert.equal(fillNextLine(practiceText(c, 3), c, 3), c.solution);
 });
 check("practice: a hint fills the next blank line, keeping your own lines", () => {
