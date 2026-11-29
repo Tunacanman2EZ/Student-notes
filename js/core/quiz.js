@@ -29,10 +29,17 @@ function cleanLine(t) {
   return t.replace(/^\s*(\d+[.)]|[-•*])\s+/, "").replace(/\s+/g, " ").trim();
 }
 
+// A sticky-note line that holds a login, password or token never becomes a card:
+// an email address, "password", "API key", "Bearer", "token:" / "secret=", or a JWT (eyJ...).
+const LOGIN_LINE = /[\w.+-]+@[\w-]+\.[\w.-]+|\bpass(word|wd)\b|\bpwd\b|\bapi[ _-]?key\b|\bbearer\b|\b(token|secret)\s*[:=]|eyJ[\w-]{8,}/i;
+function looksLikeLogin(line) { return LOGIN_LINE.test(line || ""); }
+
 // The lines a note offers: [{ text, section }]. Code boxes are skipped (they make poor cards).
-function cardLines(note) {
+// opts.noSticky (Recording mode): your sticky note is left out completely.
+function cardLines(note, opts = {}) {
   const out = [];
-  if (note.sticky) for (const l of note.sticky.split("\n")) if (cleanLine(l).length >= 12) out.push({ text: cleanLine(l), section: "MY STICKY NOTE" });
+  if (note.sticky && !opts.noSticky)
+    for (const l of note.sticky.split("\n")) if (cleanLine(l).length >= 12 && !looksLikeLogin(l)) out.push({ text: cleanLine(l), section: "MY STICKY NOTE" });
   let section = "", inCode = false;
   for (const raw of (note.refined || "").split("\n")) {
     if (raw.startsWith("```")) { inCode = !inCode; continue; }
@@ -145,7 +152,7 @@ function makeCard(note, line) {
 // `perNoteCode` code cards (the first lines of each part).
 const cardCache = new WeakMap();   // note → its cards, rebuilt only when the note changes
 const rarityCache = new WeakMap();
-function makeCards(notes, perNote = 10, perNoteCode = 5) {
+function makeCards(notes, perNote = 10, perNoteCode = 5, opts = {}) {
   const cards = [];
   let rarity = rarityCache.get(notes);
   if (!rarity || rarity.n !== notes.length) { rarity = wordRarity(notes); rarityCache.set(notes, rarity); }
@@ -154,7 +161,8 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
     if (/^welcome\b/i.test(note.title || "") && !(note.cards || []).length && !(note.struggles || []).length) continue;   // course welcomes make weak cards
     const hit = cardCache.get(note);
     const ownKey = JSON.stringify([note.cards || [], note.struggles || []]);
-    if (hit && hit.refined === note.refined && hit.sticky === note.sticky && hit.own === ownKey && hit.perNote === perNote && hit.rarity === rarity) { cards.push(...hit.cards); continue; }
+    const stickyKey = opts.noSticky ? "\u0000hidden" : note.sticky;   // Recording mode builds its own set
+    if (hit && hit.refined === note.refined && hit.sticky === stickyKey && hit.own === ownKey && hit.perNote === perNote && hit.rarity === rarity) { cards.push(...hit.cards); continue; }
     // Cards you wrote yourself always come in, and don't count toward the per-lesson limit.
     const mine = (note.struggles || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#str-${c.id}`, noteId: note.id, section: c.type === "core" ? "KEY IDEA" : "STRUGGLE", source: `${c.front} → ${c.back}`,
@@ -167,7 +175,7 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
     const seen = new Set();
     let n = 0, nc = 0;
     const checked = (note.struggles || []).length > 0;   // a checked deck replaces the guessed text cards
-    for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note).filter(l => !checked || l.code || /^CORRECTION/.test(l.section) || l.section === "MY STICKY NOTE"))) {
+    for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note, opts).filter(l => !checked || l.code || /^CORRECTION/.test(l.section) || l.section === "MY STICKY NOTE"))) {
       if (line.code ? nc >= perNoteCode : n >= perNote) continue;
       const card = makeCard(note, line);
       if (!goodCard(card, rarity) || seen.has(card.id) || seenText.has(card.source)) continue;
@@ -176,7 +184,7 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
       mine.push(card);
       line.code ? nc++ : n++;
     }
-    cardCache.set(note, { refined: note.refined, sticky: note.sticky, own: ownKey, perNote, rarity, cards: mine });
+    cardCache.set(note, { refined: note.refined, sticky: stickyKey, own: ownKey, perNote, rarity, cards: mine });
     cards.push(...mine);
   }
   return cards;
@@ -376,4 +384,4 @@ function typedMatches(typed, answer) {
   return want.length > 0 && want.every(w => got.has(w));
 }
 
-if (typeof module !== "undefined") module.exports = { ANSWER_PROMPTS, cardInstruction, DECKS, deckCards, drillRound, practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
+if (typeof module !== "undefined") module.exports = { looksLikeLogin, ANSWER_PROMPTS, cardInstruction, DECKS, deckCards, drillRound, practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };

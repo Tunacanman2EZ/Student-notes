@@ -8,6 +8,7 @@ const App = {
   profile: {},   // your display name and program
   progress: {},  // lessons you've marked studied: { noteId: date }
   classmates: [], // share files you loaded to compare with (never mixed into your notes)
+  recording: false, // Recording mode: sticky notes hidden everywhere (see ui/recording.js)
   render: () => {},   // filled in by ui/list.js
 };
 

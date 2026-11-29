@@ -34,6 +34,7 @@ function stickyBox(note, onChange) {
   }
 
   function editor() {
+    if (App.recording) return;   // Recording mode: never open a sticky on screen
     box.hidden = false;
     box.innerHTML = "";
     const area = document.createElement("textarea");

@@ -52,12 +52,13 @@ const MAX_PASSAGE = 600;   // longer passages are cut, with "…"
 
 // results: what searchNotes found (each has .note and .terms, the words really found).
 // Returns up to `count` passages: { note, text, section, score }.
-function answerFrom(results, count = 3, perNote = 2) {
+// opts.noSticky (Recording mode): sticky notes are never quoted.
+function answerFrom(results, count = 3, perNote = 2, opts = {}) {
   const picked = [];
   results.slice(0, 6).forEach((r, rank) => {
     const words = (r.terms || []).filter(Boolean);
     if (!words.length) return;
-    const own = r.note.sticky ? [{ text: r.note.sticky, section: "MY STICKY NOTE" }] : [];   // your own words come first
+    const own = r.note.sticky && !opts.noSticky ? [{ text: r.note.sticky, section: "MY STICKY NOTE" }] : [];   // your own words come first
     const scored = own.concat(passagesOf(r.note.refined || r.note.text))
       .map(p => {
         const low = askNormalize(p.text);
