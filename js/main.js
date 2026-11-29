@@ -28,6 +28,8 @@ async function start() {
   setUpCompare();
   setUpAsk();
   setUpQuiz();
+  setUpRefine();
+  setUpHelp();
   if (!App.notes.length) openPanel("library-panel");   // brand new? start with what classmates shared
   App.render();
   askToKeepData();

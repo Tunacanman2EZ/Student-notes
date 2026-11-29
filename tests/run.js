@@ -14,6 +14,7 @@ const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = req
 const { relatedNotes } = require("../js/core/related.js");
 const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
+const { refinePrompt, checkRefined, splitAnswer } = require("../js/core/refine.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
@@ -27,6 +28,42 @@ function check(name, fn) {
 
 // A fixed "today" (Nov 26, 2026), so date guesses are the same every run.
 const NOW = new Date(2026, 10, 26);
+
+// ---------- make it nice (refine helper) ----------
+{
+  const one = { className: "BE101: Web", topic: "HTTP", title: "Status codes", text: "200 ok 404 missing" };
+  const two = { className: "BE101: Web", topic: "HTTP", title: "Methods", text: "GET reads" };
+  check("prompt holds the note and the layout", () => {
+    const p = refinePrompt([one]);
+    assert.ok(p.includes("200 ok 404 missing") && p.includes("IN PLAIN WORDS") && p.includes("KEY POINTS"));
+    assert.ok(!p.includes("===== LESSON"));
+  });
+  check("prompt for a week numbers each lesson", () => {
+    const p = refinePrompt([one, two]);
+    assert.ok(p.includes("===== LESSON 1: Status codes") && p.includes("===== LESSON 2: Methods") && p.includes("same order"));
+  });
+  const good = "IN PLAIN WORDS\nA server answers with a number.\n\nKEY POINTS\n- 404 means not found.";
+  check("a good answer passes", () => { const r = checkRefined(good); assert.ok(r.ok); assert.equal(r.text, good); });
+  check("chatter before the notes is dropped", () => assert.equal(checkRefined("Sure! Here you go:\n\n" + good).text, good));
+  check("markdown headings are made plain", () => {
+    const r = checkRefined("## In plain words:\nA server answers.\n\n**KEY POINTS**\n- 404 means not found.");
+    assert.ok(r.ok); assert.ok(r.text.startsWith("IN PLAIN WORDS\n") && r.text.includes("\nKEY POINTS\n"));
+  });
+  check("an answer wrapped in one code box is unwrapped", () => assert.equal(checkRefined("```markdown\n" + good + "\n```").text, good));
+  check("code boxes inside are kept", () => {
+    const t = good + "\n\nCODE\n```python\nprint(1)\n```";
+    assert.equal(checkRefined(t).text, t);
+  });
+  check("no IN PLAIN WORDS fails", () => assert.ok(!checkRefined("Here are notes\n- a\n- b").ok));
+  check("no key points fails", () => assert.ok(!checkRefined("IN PLAIN WORDS\nhello").ok));
+  check("emails are hidden", () => { const r = checkRefined(good + "\n- ask bob@school.edu"); assert.equal(r.hidden, 1); assert.ok(r.text.includes("[hidden]")); });
+  check("a week's answer splits by lesson", () => {
+    const parts = splitAnswer("Sure!\n===== LESSON 1 =====\nIN PLAIN WORDS\na\n\n**===== LESSON 2: Methods =====**\nIN PLAIN WORDS\nb", 2);
+    assert.equal(parts[0], "IN PLAIN WORDS\na"); assert.ok(parts[1].startsWith("IN PLAIN WORDS\nb"));
+  });
+  check("a skipped lesson comes back empty", () => assert.deepEqual(splitAnswer("===== LESSON 2 =====\nx", 3), ["", "x", ""]));
+  check("one lesson with no marks is the whole answer", () => assert.deepEqual(splitAnswer("hello", 1), ["hello"]));
+}
 
 // ---------- dates ----------
 check("full date", () => assert.deepEqual(findDates("Due November 3, 2025", NOW), { start: "2025-11-03", end: null }));

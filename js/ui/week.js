@@ -52,6 +52,8 @@ function renderWeek() {
   openAll.textContent = "Open all lessons";
   openAll.addEventListener("click", () => { for (const f of page.querySelectorAll(".lesson")) f.openFull(true); });
   buttons.append(back, markAll, openAll, quizButton(g.notes, `${cls.name} · ${group}`, "small"));
+  const rough = g.notes.filter(n => !n.refined);   // lessons not made nice yet
+  if (rough.length) buttons.append(refineButton(rough, `${cls.name} · ${group}`));
 
   head.append(title, sub, bar, pText, buttons);
   page.append(head);

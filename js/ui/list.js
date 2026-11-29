@@ -107,6 +107,8 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
     });
     actions.append(lock);
 
+    if (!note.refined) actions.append(refineButton([note], `${note.className.split(":")[0]} › ${note.title || note.topic}`));
+
     const sticky = stickyBox(note, showPreview);
     const stickyBtn = document.createElement("button");
     stickyBtn.className = "small ghost";
