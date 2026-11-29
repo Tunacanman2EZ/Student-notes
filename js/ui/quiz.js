@@ -103,9 +103,9 @@ function drawQuiz() {
   where.className = "quiz-where";
   where.textContent = `Card ${Quiz.i + 1} of ${Quiz.round.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "");
   const front = document.createElement("div");
-  front.className = "quiz-front";
+  front.className = "quiz-front quiz-question";
   const asks = /\?\s*$/.test(card.front);   // already a question: no arrow
-  front.textContent = card.kind === "pair" && !asks ? `${card.front} → ?` : card.front;
+  withCode(front, card.kind === "pair" && !asks ? `${card.front} → ?` : card.front);
   if (card.kind === "code") front.classList.add("quiz-code");
   const hint = document.createElement("div");
   hint.className = "muted";
@@ -153,7 +153,7 @@ function drawQuiz() {
   typed.disabled = true;
   const back = document.createElement("div");
   back.className = "quiz-back";
-  back.textContent = card.back;
+  withCode(back, card.back);
   const full = document.createElement("div");
   full.className = "quiz-source";
   full.textContent = card.source;
@@ -232,6 +232,15 @@ function drawDone(body, counts) {
   if (counts.due || counts.fresh) buttons.append(button("Next round", "", () => openQuiz(Quiz.notes, Quiz.title)));
   buttons.append(button("Close", "ghost", () => $("quiz-dialog").close()));
   body.append(buttons);
+}
+
+// Card text with `backticks` shown as code. Built from text nodes, so nothing in a note can become HTML.
+function withCode(el, text) {
+  el.textContent = "";
+  (text || "").split(/(`[^`]+`)/).forEach(part => {
+    if (/^`[^`]+`$/.test(part)) { const c = document.createElement("code"); c.textContent = part.slice(1, -1); el.append(c); }
+    else if (part) el.append(document.createTextNode(part));
+  });
 }
 
 function para(text) { const p = document.createElement("p"); p.textContent = text; return p; }

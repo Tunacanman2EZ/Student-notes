@@ -444,3 +444,6 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .flip-card .quiz-back { margin: 0; }
 .quiz-code { font-family: ui-monospace, monospace; font-size: 1rem; font-weight: 500; background: var(--input); border-radius: var(--radius-sm); padding: 10px 12px; }
 .quiz-why { margin-top: 10px; padding: 8px 12px; border-left: 3px solid #f0d76b; color: #f0d76b; background: #2a2612; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+/* The question sits in its own box */
+.quiz-question { background: var(--surface-2); border: 1px solid var(--border-2); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: 14px 16px; margin: 6px 0 8px; }
+.quiz-front code, .quiz-back code { font-family: ui-monospace, monospace; background: var(--input); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
