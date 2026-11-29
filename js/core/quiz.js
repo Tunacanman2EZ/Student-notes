@@ -238,7 +238,10 @@ function practiceText(card, level) {
     const key = Math.max(0, tpl.findIndex(l => l.includes("____")));
     return sol.map((l, i) => i === key ? blankLine(l) : l).join("\n");
   }
-  return sol.map(l => isCodeLine(l) ? blankLine(l) : l).join("\n");   // level 3: pseudocode only
+  // level 3: pseudocode only. Code lines above the first comment (like a `def ...:` header) stay, so you
+  // only write code that has a comment to say what it does.
+  const firstComment = sol.findIndex(l => COMMENT_LINE.test(l));
+  return sol.map((l, i) => i > firstComment && isCodeLine(l) ? blankLine(l) : l).join("\n");
 }
 
 // The solution's code without its comments, for checking what you wrote.
