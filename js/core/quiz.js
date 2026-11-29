@@ -158,7 +158,7 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
     // Cards you wrote yourself always come in, and don't count toward the per-lesson limit.
     const mine = (note.struggles || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#str-${c.id}`, noteId: note.id, section: c.type === "core" ? "KEY IDEA" : "STRUGGLE", source: `${c.front} → ${c.back}`,
-      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", own: true,
+      kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", example: c.example || "", own: true,
       struggle: c.type !== "core", core: c.type === "core" }))
       .concat((note.cards || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,

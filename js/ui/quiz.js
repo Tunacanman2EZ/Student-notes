@@ -60,6 +60,7 @@ function drawFlip(body) {
   tip.className = "muted";
   tip.textContent = Flip.flipped ? (card.why ? "Why it matters: " + card.why : card.kind === "blank" ? card.source : "Answer") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
   face.append(side, tip);
+  if (Flip.flipped && card.example) face.append(exampleBox(card.example));
   face.addEventListener("click", () => { Flip.flipped = !Flip.flipped; drawQuiz(); });
   const buttons = document.createElement("div");
   buttons.className = "quiz-buttons";
@@ -158,6 +159,7 @@ function drawQuiz() {
   full.className = "quiz-source";
   full.textContent = card.source;
   body.append(back);
+  if (card.example) body.append(exampleBox(card.example));
   if (card.why) {
     const why = document.createElement("div");
     why.className = "quiz-why";
@@ -241,6 +243,19 @@ function withCode(el, text) {
     if (/^`[^`]+`$/.test(part)) { const c = document.createElement("code"); c.textContent = part.slice(1, -1); el.append(c); }
     else if (part) el.append(document.createTextNode(part));
   });
+}
+
+// A short code example, with a comment on each line saying what it does.
+function exampleBox(code) {
+  const box = document.createElement("div");
+  box.className = "quiz-example";
+  const label = document.createElement("div");
+  label.className = "quiz-example-label";
+  label.textContent = "Example";
+  const pre = document.createElement("pre");
+  pre.textContent = code;
+  box.append(label, pre);
+  return box;
 }
 
 function para(text) { const p = document.createElement("p"); p.textContent = text; return p; }
