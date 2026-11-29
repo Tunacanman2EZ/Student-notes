@@ -28,7 +28,7 @@ jobs:
       - name: Build the site and the library
         run: |
           mkdir -p _site
-          cp -r index.html style.css js examples contributions _site/
+          cp -r index.html style.css js media examples contributions _site/
           node tools/build-library.js _site
           node tools/stamp-version.js _site "${GITHUB_SHA::7}"
       - uses: actions/configure-pages@v5

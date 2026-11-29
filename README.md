@@ -2,17 +2,22 @@
 
 A free study app for students: keep your end-of-lesson notes, find anything fast, and study week by week.
 Your notes stay in your own browser.
-Built by Tunacan.
+Built by Tunacan (idea, design, testing). Code written with Claude as an AI pair programmer.
 
 **Your notes stay on your computer.** Nothing is uploaded unless you choose to share. The app runs in your
 browser, and your notes are saved in your browser's own database.
 
 ## Use it
+New here? Click **❓ Help** at the top, or take the 1-minute tour. **🔒 Privacy** says exactly what is and isn't shared.
+
 Open the app's page (or download this repo and double-click `index.html`), then:
 1. **Library**: start with notes other students shared. Read any lesson, or click **Add to my notes**
    to copy a whole class into your app. (If you already have the class, only the lessons you're missing come in.)
 2. **＋ Add notes**: paste a whole class. It's split into one note per lesson automatically.
    Or use **Backup → Load a file** to load a notes file.
+   Rough notes? Open one and click **✨ Make it nice**: copy the ready-made instruction into any AI, paste
+   its answer back, and the note gets a tidy Refined version (your original never changes). A Week page does
+   every lesson that week at once.
    Want to try it first? Load the files in `examples/`, a small made-up course.
 3. **Search** at the top (press **/**), or pick a class from the dropdown. Typos and plurals still find
    close matches. **Ask a question** ("why do I get a 405?") and the best lines from your notes show above

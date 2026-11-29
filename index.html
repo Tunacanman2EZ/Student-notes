@@ -17,6 +17,8 @@
       <div id="toolbar">
         <input id="search" type="search" placeholder="Search your notes…  (press / )" aria-label="Search your notes" autocomplete="off">
         <select id="class-filter" aria-label="Pick a class"></select>
+        <button id="help-open" class="ghost small top-link" title="How to use Notes Vault">❓ Help</button>
+        <button id="privacy-open" class="ghost small top-link" title="What happens to your notes">🔒 Privacy</button>
       </div>
     </div>
   </header>
@@ -36,6 +38,15 @@
         <span class="banner-buttons">
           <button id="banner-backup" class="small">Download backup now</button>
           <button id="banner-later" class="ghost small">Remind me tomorrow</button>
+        </span>
+      </div>
+
+      <!-- WELCOME: first visit only. Offers the short tour. -->
+      <div id="welcome-banner" class="banner welcome" role="status" hidden>
+        <span>👋 New here? A 1-minute tour shows you around.</span>
+        <span class="banner-buttons">
+          <button id="welcome-tour" class="small">Take the tour</button>
+          <button id="welcome-skip" class="ghost small">No thanks</button>
         </span>
       </div>
 
@@ -182,6 +193,125 @@
       <div id="quiz-body" tabindex="-1"></div>
       <p class="muted quiz-keys" id="quiz-keys">Keys: H hint · Space shows the answer (Ctrl+Enter in a template, Tab = next ____) · 1 missed it · 2 knew it · Esc closes</p>
     </dialog>
+
+    <!-- MAKE IT NICE: copy the instruction into any AI, paste the answer back -->
+    <dialog id="refine-dialog" aria-labelledby="refine-title">
+      <div class="quiz-head">
+        <div>
+          <h2 id="refine-title">✨ Make it nice</h2>
+          <div id="refine-where" class="muted"></div>
+        </div>
+        <button id="refine-close" class="ghost small" aria-label="Close">✕</button>
+      </div>
+      <p class="muted">Turns rough notes into tidy study notes, laid out like everyone else's: <strong>IN PLAIN WORDS</strong>,
+        <strong>KEY IDEAS</strong>, code in boxes, <strong>KEY POINTS</strong>. Your original stays exactly as it is.</p>
+      <ol class="refine-steps">
+        <li><strong>Copy this</strong> and paste it into any AI chat (Claude, ChatGPT, Gemini…).
+          <textarea id="refine-prompt" rows="6" readonly spellcheck="false"></textarea>
+          <button id="refine-copy" class="small">📋 Copy</button>
+        </li>
+        <li><strong>Paste the AI's whole answer</strong> here.
+          <span id="refine-many" class="muted" hidden>Keep the ===== LESSON lines: they tell the app which lesson is which.</span>
+          <textarea id="refine-answer" rows="7" spellcheck="false" placeholder="IN PLAIN WORDS&#10;..."></textarea>
+        </li>
+        <li><button id="refine-save">Check and save</button> <span class="muted">The app checks the parts are there, and hides any email or phone number.</span></li>
+      </ol>
+      <p id="refine-message" role="status"></p>
+      <p class="muted small-print">Read the answer before you study it: an AI can be wrong. If something looks off, check it against your lesson.</p>
+    </dialog>
+
+    <!-- PRIVACY -->
+    <dialog id="privacy-dialog" class="page-dialog" aria-labelledby="privacy-title">
+      <div class="quiz-head">
+        <h2 id="privacy-title">🔒 Privacy</h2>
+        <button class="ghost small dialog-close" aria-label="Close">✕</button>
+      </div>
+      <h3>Your notes stay on your computer</h3>
+      <ul>
+        <li>Everything you add is saved in <strong>this browser only</strong>: your notes, sticky notes, flash cards and quiz progress.</li>
+        <li>Nothing is sent to a server. The app has no accounts, no ads and no tracking.</li>
+        <li>The app only downloads things: the Library and classmates' shared notes. It never uploads.</li>
+        <li><strong>✨ Make it nice</strong> sends nothing either. You copy the text into an AI yourself, so that AI's own privacy rules apply to what you paste.</li>
+      </ul>
+      <h3>When you share</h3>
+      <ul>
+        <li>Nothing is shared unless you open <strong>Share</strong>, tick lessons and upload the file yourself.</li>
+        <li>Shared notes go into a <strong>public</strong> library anyone can read, after an automatic check and a review.</li>
+        <li>Only the refined notes go, unless you tick "Also share my originals". Emails and phone numbers become [hidden].</li>
+        <li><strong>Never shared:</strong> sticky notes, your own flash cards, quiz progress, notes you locked, reviews, finals, quizzes and exams.</li>
+        <li>Share only your end-of-lesson notes and notes you wrote yourself. Your school's lessons belong to your school.</li>
+        <li>Your display name is a nickname: use one that isn't your real name if you like.</li>
+      </ul>
+      <h3>Private things go in sticky notes</h3>
+      <p>Notes with a password, key, token or school link can't be shared or saved by ✨ Make it nice.
+        If you need to keep something like a <strong>test login</strong> for a class project, put it in a <strong>📝 Sticky note</strong>:
+        stickies stay in this browser and are never shared. They are plain text, though, and go into your backup file,
+        so never keep a real password for a real account there. Use a password manager for those.</p>
+      <h3>Keep a backup</h3>
+      <p>Because your notes live only in this browser, clearing its data deletes them. Use <strong>Backup → Download backup</strong>
+        and keep the file somewhere safe. <strong>Load a file</strong> brings everything back.</p>
+      <h3>Delete everything</h3>
+      <p><strong>Download a backup first</strong> if you might want your notes again. Then remove this site's data from your browser:</p>
+      <ol>
+        <li>Click the icon at the left of the web address (a lock or sliders).</li>
+        <li>Click <strong>Site settings</strong> (in Firefox: <strong>Clear cookies and site data…</strong>).</li>
+        <li>Click <strong>Delete data</strong>, then confirm. Refresh the page: the app is empty.</li>
+      </ol>
+      <video src="media/how-to-delete-data.mp4" poster="media/how-to-delete-data.jpg" controls muted playsinline preload="none" width="640"></video>
+      <p class="muted">In Microsoft Edge. Chrome looks almost the same.</p>
+    </dialog>
+
+    <!-- HELP -->
+    <dialog id="help-dialog" class="page-dialog" aria-labelledby="help-title">
+      <div class="quiz-head">
+        <h2 id="help-title">❓ How to use Notes Vault</h2>
+        <div><button id="help-tour" class="small">▶ Take the tour</button> <button class="ghost small dialog-close" aria-label="Close">✕</button></div>
+      </div>
+      <h3>1. Get your notes in</h3>
+      <ul>
+        <li><strong>＋ Add notes:</strong> paste one note or a whole class. Lines like "Lesson 1:" split it into one note per lesson. Check it, then Save all.</li>
+        <li><strong>Library:</strong> notes other students shared. Read them, or add a whole class to yours.</li>
+        <li><strong>Backup → Load a file:</strong> bring in a backup or a notes file.</li>
+      </ul>
+      <h3>2. Make them nice</h3>
+      <ul>
+        <li>Open a note and click <strong>✨ Make it nice</strong> (or use it on a Week page for every lesson that week).</li>
+        <li>Copy the instruction into any AI, paste its answer back, then click <strong>Check and save</strong>.</li>
+        <li>Your note gets a <strong>Refined</strong> tab. Your original never changes.</li>
+      </ul>
+      <h3>3. Find anything</h3>
+      <ul>
+        <li><strong>Search</strong> at the top (press <kbd>/</kbd>). Typos and other word forms still match.</li>
+        <li>Type a question ("why do I get a 405?") and the best lines from your notes show first, each with its lesson.</li>
+        <li>Each note shows <strong>See also</strong>: the most related lessons, from any class.</li>
+      </ul>
+      <h3>4. Study</h3>
+      <ul>
+        <li>In the sidebar, open a class and click a <strong>week</strong>. Tick lessons off as you study them.</li>
+        <li><strong>🧠 Quiz:</strong> flash cards from your notes. Cards you know come back days later, cards you miss come back tomorrow.</li>
+        <li>Code cards get easier help as you learn them:
+          <strong>Level 1</strong> fill one blank · <strong>2</strong> write one missing line · <strong>3</strong> write the code under each comment · <strong>4</strong> write it all from memory.</li>
+        <li><strong>📝 Sticky note</strong> and <strong>🃏 Flash cards</strong> on any note are yours alone, never shared.</li>
+      </ul>
+      <h3>Quiz keys</h3>
+      <p><kbd>Space</kbd> show the answer · <kbd>H</kbd> hint · <kbd>1</kbd> missed it · <kbd>2</kbd> knew it · <kbd>Tab</kbd> next blank · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> show the answer from a code box · <kbd>Esc</kbd> close</p>
+      <h3>5. Keep it safe</h3>
+      <ul>
+        <li>Your notes live only in this browser. <strong>Back up</strong> when the amber dot shows.</li>
+        <li>See <a href="#" id="help-privacy">🔒 Privacy</a> for what is and isn't shared.</li>
+      </ul>
+    </dialog>
+
+    <!-- TOUR: one bubble at a time, pointing at the real buttons -->
+    <div id="tour-bubble" role="dialog" aria-live="polite" hidden>
+      <div id="tour-step" class="muted"></div>
+      <p id="tour-text"></p>
+      <div class="tour-buttons">
+        <button id="tour-back" class="ghost small">← Back</button>
+        <button id="tour-next" class="small">Next →</button>
+        <button id="tour-end" class="ghost small">End tour</button>
+      </div>
+    </div>
     <input id="compare-file" type="file" accept=".json,application/json" multiple hidden>
 
     <!-- SAVED NOTES -->
@@ -223,6 +353,7 @@
   <script src="js/core/ask.js"></script>
   <script src="js/core/related.js"></script>
   <script src="js/core/quiz.js"></script>
+  <script src="js/core/refine.js"></script>
   <script src="js/data/store.js"></script>
   <script src="js/state.js"></script>
   <script src="js/ui/codebox.js"></script>
@@ -242,6 +373,8 @@
   <script src="js/ui/sticky.js"></script>
   <script src="js/ui/quiz.js"></script>
   <script src="js/ui/cards.js"></script>
+  <script src="js/ui/refine.js"></script>
+  <script src="js/ui/help.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
