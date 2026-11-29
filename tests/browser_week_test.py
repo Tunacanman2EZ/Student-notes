@@ -22,7 +22,7 @@ with sync_playwright() as p:
     ok("newest class first", pg.locator('.side-name').first.inner_text().startswith('DEMO101'))
     demo = pg.locator('.side-class', has_text='DEMO101')
     demo.locator('summary').click()
-    weeks = demo.locator('.side-week:not(.side-compare)').all_inner_texts()
+    weeks = demo.locator('.side-week:not(.side-compare):not(.side-quiz)').all_inner_texts()
     ok("DEMO101 opens to its 2 weeks, in order", [w.split('\n')[0] for w in weeks] == ['Week 1', 'Week 2'], weeks)
     demo.locator('.side-week', has_text='Week 2').click(); settle(pg)
     ok("Week page opens", pg.locator('#week-view').is_visible() and not pg.locator('#notes-card').is_visible())
@@ -56,7 +56,7 @@ with sync_playwright() as p:
     pg.click('button:has-text("All notes")'); settle(pg)
     ok("← All notes goes back", pg.locator('#notes-card').is_visible())
     pg.locator('.side-class', has_text='Study Skills').locator('summary').click()
-    mot = pg.locator('.side-class', has_text='Study Skills').locator('.side-week:not(.side-compare)')
+    mot = pg.locator('.side-class', has_text='Study Skills').locator('.side-week:not(.side-compare):not(.side-quiz)')
     ok("a class without weeks gets one 'Lessons' group", mot.count() == 1 and mot.first.inner_text().startswith('Lessons'), mot.all_inner_texts())
     ok("no page errors", not errs, errs)
     # phone size: sidebar folds under a button

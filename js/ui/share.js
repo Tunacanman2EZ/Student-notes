@@ -112,6 +112,8 @@ function downloadShareFile() {
   a.download = contributionFileName(result.file);
   a.click();
   URL.revokeObjectURL(a.href);
-  showMessage($("share-message"), `Saved ${a.download}. Now do steps 2 and 3 below.`, "ok");
+  const kept = result.report.originalsKept;
+  showMessage($("share-message"), `Saved ${a.download}. Now do steps 2 and 3 below.`
+    + (kept ? ` ${kept} original${kept > 1 ? "s" : ""} stayed home because ${kept > 1 ? "they have" : "it has"} a password, key or school link (the refined notes still went).` : ""), "ok");
   $("share-steps").classList.add("highlight");
 }

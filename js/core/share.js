@@ -36,6 +36,27 @@ function hasPersonalInfo(text) {
   return hidePersonalInfo(text).hidden > 0;
 }
 
+// Secrets: passwords (even test ones), keys, tokens, PINs, public IP addresses, and links into
+// your school, class meetings or chats. Returns [{ what, line }] for every one found, so the screen can show it.
+// Placeholders are fine: "<your-password>", os.environ["SECRET_KEY"], [hidden].
+const SECRET_RULES = [
+  ["a password, key or token", /\b\w*(?:password|passwd|pwd|secret|api[_-]?key|token|pin)\w*["']?\s*[:=]\s*(["'])(?!<|\[hidden\]|your|change[-_ ]?me|example|fake|dummy|placeholder|paste|x{3,}|\.{3}|\*+["'])[^"'\n]{4,}\1/i],
+  ["a token (eyJ...)", /\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}/],
+  ["a long secret key", /\b(?:(?![A-Fa-f0-9]{40}\b)[A-Fa-f0-9]{32,}|(?:sk|pk|ghp|gho|github_pat|xox[bp])[-_][A-Za-z0-9_]{16,})\b/],
+  ["a debugger PIN", /\bpin\b[^\n\d]{0,20}\d{3}-\d{3}-\d{3}\b/i],
+  // public IPs only: localhost, private networks and the documentation ranges are fine
+  ["an IP address", /\b(?!127\.|0\.0\.0\.0\b|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/],
+  // links into your school, your class meetings or chats (public docs and sites are fine)
+  ["a school or meeting link", /\bhttps?:\/\/[^\s)"']*(?:maestro|zoom\.us|meet\.google|teams\.microsoft|teams\.live|discord\.gg\/(?!\.\.\.)\w|discord\.com\/invite|instructure|canvas|blackboard|moodle|d2l|brightspace)/i],
+];
+function findSecrets(text) {
+  const found = [];
+  for (const line of (text || "").split("\n")) {
+    for (const [what, re] of SECRET_RULES) if (re.test(line)) { found.push({ what, line: line.trim().slice(0, 120) }); break; }
+  }
+  return found;
+}
+
 // Lines you wrote to a tutor, kept in chat notes as "YOU: ..."
 function hasOwnChat(note) {
   return /^YOU:/m.test(note.refined || "") || /^YOU:/m.test(note.text || "") || /^YOU:/m.test(note.original || "");
@@ -66,6 +87,8 @@ function shareCheck(note) {
   if (note.fromLibrary) return { allowed: false, reason: `From the library (${note.fromLibrary.displayName || "a classmate"}): only share your own notes` };
   if (!(note.refined || note.text || "").trim()) return { allowed: false, reason: "Empty" };
   if (isLessonChat(note)) return { allowed: false, reason: "Lesson chats are never shared" };
+  const secret = findSecrets(note.refined || note.text)[0];
+  if (secret) return { allowed: false, reason: `Has ${secret.what}: move it to a 📝 Sticky note (never shared), then share` };
   return { allowed: true, ticked: true, warning: "" };
 }
 
@@ -80,13 +103,16 @@ function buildContribution({ notes, cls, profile, pickedIds, includeOriginals = 
     if (!check.allowed) { report.blocked++; continue; }
     if (!picked.has(n.id)) { report.notPicked++; continue; }
     const refined = hidePersonalInfo(n.refined || "");
-    const original = includeOriginals ? hidePersonalInfo(n.text || "") : { text: "", hidden: 0 };
+    // an original with a password, key or school link stays home; the refined notes still go
+    const safeOriginal = includeOriginals && !findSecrets(n.text).length;
+    if (includeOriginals && !safeOriginal) report.originalsKept = (report.originalsKept || 0) + 1;
+    const original = safeOriginal ? hidePersonalInfo(n.text || "") : { text: "", hidden: 0 };
     report.hidden += refined.hidden + original.hidden;
     const { group, item } = splitTopic(n.topic);
     lessons.push({
       group, item, title: n.title || "", topic: n.topic, order: n.order || 0,
       date: n.date || "", dateEnd: n.dateEnd || null,
-      refined: refined.text || (includeOriginals ? "" : hidePersonalInfo(n.text || "").text),
+      refined: refined.text || (safeOriginal ? "" : hidePersonalInfo(n.text || "").text),
       original: original.text,
     });
     report.shared++;
@@ -126,6 +152,8 @@ function validateContribution(file) {
     if (isGradedReview(l)) problems.push(`${where}: reviews and finals can't be shared`);
     if (isLessonChat(l)) problems.push(`${where}: lesson chats can't be shared (only end-of-lesson notes and your own notes)`);
     if (hasPersonalInfo(l.refined) || hasPersonalInfo(l.original) || hasPersonalInfo(l.title)) problems.push(`${where}: contains an email or phone number`);
+    const secret = findSecrets(l.refined)[0] || findSecrets(l.original)[0] || findSecrets(l.title)[0];
+    if (secret) problems.push(`${where}: contains ${secret.what}`);
     if ((l.refined.length + (l.original || "").length) > LIMITS.textChars) problems.push(`${where}: too long`);
     if (seen.has(l.topic)) problems.push(`${where}: the same lesson twice`);
     seen.add(l.topic);
@@ -139,5 +167,5 @@ if (typeof isGradedReview === "undefined" && typeof require !== "undefined") {
 }
 
 if (typeof module !== "undefined") module.exports = {
-  CONTRIBUTION_VERSION, LIMITS, hidePersonalInfo, hasPersonalInfo, hasOwnChat, hasTutorOpening, isLessonChat, shareCheck,
+  CONTRIBUTION_VERSION, LIMITS, hidePersonalInfo, hasPersonalInfo, findSecrets, hasOwnChat, hasTutorOpening, isLessonChat, shareCheck,
   buildContribution, contributionFileName, validateContribution };

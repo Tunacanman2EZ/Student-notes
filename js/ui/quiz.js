@@ -83,7 +83,7 @@ function drawQuiz() {
   body.innerHTML = "";
   $("quiz-title").textContent = Quiz.title;
   if (Quiz.mode === "flip") {
-    const c = Quiz.cards.filter(x => x.own).length;
+    const c = Quiz.cards.filter(x => x.section === "MY CARD").length;
     $("quiz-stats").textContent = `${Quiz.cards.length} cards` + (c ? ` · ${c} written by you` : "");
     drawFlip(body);
     return;
