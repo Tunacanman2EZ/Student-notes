@@ -4,7 +4,7 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { hidePersonalInfo, shareCheck, buildContribution, contributionFileName, validateContribution } = require("../js/core/share.js");
+const { hidePersonalInfo, findSecrets, shareCheck, buildContribution, contributionFileName, validateContribution } = require("../js/core/share.js");
 const { migrateToV2 } = require("../js/core/classes.js");
 
 module.exports = function shareTests(check) {
@@ -69,6 +69,26 @@ module.exports = function shareTests(check) {
   check("check: …or hidden in the originals", () => assert.ok(sneaky(f => { f.lessons[0].original = "YOU: hi"; }).some(p => p.includes("lesson chats"))));
   check("check: the same lesson twice is caught", () => assert.ok(sneaky(f => f.lessons.push(f.lessons[0])).some(p => p.includes("twice"))));
   check("check: something that isn't a share file is refused", () => assert.deepEqual(validateContribution({ hello: 1 }), ["Not a Notes Vault contribution file"]));
+
+
+  // Secrets: the same rule "Make it nice" uses
+  check("share: a note with a password can't be shared until it's removed", () => {
+    const c = shareCheck({ topic: "Week 1 · Lesson 9", title: "Login", text: "x", refined: 'IN PLAIN WORDS\nLogin.\n- body {"password": "hunter22"}' });
+    assert.equal(c.allowed, false); assert.ok(c.reason.includes("password"));
+  });
+  check("share: placeholders and code that reads a password are fine", () => {
+    assert.deepEqual(findSecrets('password = request.json["password"]\n{"password": "<password>"}\nSECRET_KEY = os.environ["SECRET_KEY"]'), []);
+  });
+  check("check: a password sneaked into a file is caught", () => assert.ok(sneaky(f => { f.lessons[0].refined += '\npassword = "hunter22"'; }).some(p => p.includes("password"))));
+  check("check: a school link sneaked into a file is caught", () => assert.ok(sneaky(f => { f.lessons[0].refined += "\nhttps://maestro.school/lesson/2"; }).some(p => p.includes("school"))));
+  check("share: an original with a password stays home, its refined notes still go", () => {
+    const n2 = JSON.parse(JSON.stringify(notes));
+    n2[1].text = 'login with password = "hunter22"';
+    const { file, report } = buildContribution({ notes: n2, cls, profile, pickedIds: all, includeOriginals: true, now: "2026-11-26T00:00:00Z" });
+    const l = file.lessons.find(x => x.title === "Routes");
+    assert.equal(l.original, ""); assert.ok(l.refined.includes("Example user")); assert.equal(report.originalsKept, 1);
+    assert.deepEqual(validateContribution(file), []);
+  });
 
   // The command GitHub runs
   check("tools/check-contributions.js passes a good file and fails a bad one", () => {

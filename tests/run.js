@@ -57,6 +57,32 @@ const NOW = new Date(2026, 10, 26);
   check("no IN PLAIN WORDS fails", () => assert.ok(!checkRefined("Here are notes\n- a\n- b").ok));
   check("no key points fails", () => assert.ok(!checkRefined("IN PLAIN WORDS\nhello").ok));
   check("emails are hidden", () => { const r = checkRefined(good + "\n- ask bob@school.edu"); assert.equal(r.hidden, 1); assert.ok(r.text.includes("[hidden]")); });
+  check("the instruction is strict about privacy", () => {
+    const p = refinePrompt([one]);
+    assert.ok(/PRIVACY RULES/.test(p) && /REFUSES/.test(p) && p.includes("<password>") && p.includes("YOU:"));
+  });
+  check("emails never reach the AI", () => {
+    const p = refinePrompt([{ ...one, text: "ask bob@school.edu or 505-555-1234" }]);
+    assert.ok(!p.includes("bob@school.edu") && !p.includes("555-1234") && p.includes("[hidden]"));
+  });
+  check("a password in the answer is refused, with its line", () => {
+    const r = checkRefined(good + '\n\nCODE\n```python\nlogin("robert1", password="secret123")\n```');
+    assert.ok(!r.ok && r.problem.includes("password") && r.problem.includes("secret123"));
+  });
+  check("a placeholder password is fine", () => assert.ok(checkRefined(good + '\n- body: {"password": "<password>"}').ok));
+  check("a token is refused", () => assert.ok(!checkRefined(good + "\n- Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NSJ9.abcdefghij").ok));
+  check("a public IP is refused, localhost is fine", () => {
+    assert.ok(!checkRefined(good + "\n- ssh root@164.92.10.3").ok);
+    assert.ok(checkRefined(good + "\n- curl http://127.0.0.1:5000/health").ok);
+  });
+  check("a school link is refused, public docs are fine", () => {
+    assert.ok(!checkRefined(good + "\n- https://maestro.school/lesson/4").ok);
+    assert.ok(!checkRefined(good + "\n- class call: https://zoom.us/j/123456").ok);
+    assert.ok(checkRefined(good + "\n- https://flask.palletsprojects.com/").ok);
+  });
+  check("chat lines are refused", () => assert.ok(!checkRefined(good + "\nYOU: why 409?\nTutor: because...").ok));
+  check("the tutor's opening is refused", () => assert.ok(!checkRefined(good + "\n- Welcome to your next lesson!").ok));
+  check("a git commit id is not a secret", () => assert.ok(checkRefined(good + "\n- commit 548670a1b615313e030ca732968b3536e38401e4").ok));
   check("a week's answer splits by lesson", () => {
     const parts = splitAnswer("Sure!\n===== LESSON 1 =====\nIN PLAIN WORDS\na\n\n**===== LESSON 2: Methods =====**\nIN PLAIN WORDS\nb", 2);
     assert.equal(parts[0], "IN PLAIN WORDS\na"); assert.ok(parts[1].startsWith("IN PLAIN WORDS\nb"));
