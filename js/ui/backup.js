@@ -30,7 +30,7 @@ function setUpBackup() {
       const quiz = { ...readBackupQuiz(fileText), ...App.quiz };
       if (!(await saveData({ notes: App.notes, classes: App.classes, progress: App.progress, quiz }))) {
         App.notes = before.notes; App.classes = before.classes; App.progress = before.progress;   // put things back, so the screen matches what's really saved
-        showMessage(msg, "Could not save the loaded notes. Nothing changed.", "bad");
+        showMessage(msg, "Could not save the loaded notes. Nothing changed." + (Store.lastError ? ` (Reason: ${Store.lastError})` : ""), "bad");
         e.target.value = "";
         return;
       }
