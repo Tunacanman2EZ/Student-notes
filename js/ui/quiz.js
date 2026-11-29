@@ -33,7 +33,7 @@ function setMode(mode) {
   $("mode-flip").setAttribute("aria-pressed", String(mode === "flip"));
   $("quiz-keys").textContent = mode === "flip"
     ? "Keys: Space or click flips the card · ← → move · Esc closes. Flip cards are for looking over: nothing is scored."
-    : "Keys: H hint · Space shows the answer · 1 missed it · 2 knew it · Esc closes";
+    : "Keys: H hint · Space shows the answer (Ctrl+Enter in a template, Tab = next ____) · 1 missed it · 2 knew it · Esc closes";
   drawQuiz();
 }
 
@@ -124,6 +124,13 @@ function drawQuiz() {
   typed.rows = 2;
   typed.placeholder = "Type your answer (optional), then press Show answer";
   typed.value = Quiz.typed || "";
+  if (card.template) {   // a fill-in template: the shape of the code, with ____ where your answer goes
+    hint.textContent = "Fill in the ____ blanks in the box below, then press Show answer." + (card.struggle ? " (a real struggle from your lessons)" : "");
+    if (!Quiz.typed) typed.value = card.template;
+    typed.rows = Math.min(10, card.template.split("\n").length + 1);
+    typed.classList.add("quiz-template");
+    typed.spellcheck = false;
+  }
   body.append(typed);
 
   const buttons = document.createElement("div");
@@ -146,7 +153,16 @@ function drawQuiz() {
       buttons.append(hint);
     }
     body.append(buttons);
-    typed.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); show.click(); } });
+    typed.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.ctrlKey || (!card.template && !e.shiftKey))) { e.preventDefault(); show.click(); }
+      if (e.key === "Tab" && card.template) {   // Tab jumps to the next ____ blank
+        e.preventDefault();
+        const at = typed.value.indexOf("____", typed.selectionEnd);
+        const i = at === -1 ? typed.value.indexOf("____") : at;
+        if (i !== -1) typed.setSelectionRange(i, i + 4);
+      }
+    });
+    if (card.template) setTimeout(() => { typed.focus(); const i = typed.value.indexOf("____"); if (i !== -1) typed.setSelectionRange(i, i + 4); }, 0);
     $("quiz-body").focus();   // so Space shows the answer; click the box to type instead
     return;
   }
@@ -169,9 +185,12 @@ function drawQuiz() {
   if (card.kind === "blank" || (card.back !== card.source && !card.own)) body.append(full);
   if ((Quiz.typed || "").trim()) {
     const verdict = document.createElement("div");
-    const match = typedMatches(Quiz.typed, card.back);
+    const blanks = card.template && Quiz.typed.includes("____");
+    // a filled template is checked against the example's code (its comments left out)
+    const target = card.template && card.example ? card.example.split("\n").map(l => l.replace(/\s+#.*$/, "")).join("\n") : card.back;
+    const match = !blanks && typedMatches(Quiz.typed, target);
     verdict.className = "quiz-verdict " + (match ? "good" : "");
-    verdict.textContent = match ? "Your answer has the key words. Did you mean the same thing?" : "Compare your answer with the card. Close enough is fine; be honest.";
+    verdict.textContent = blanks ? "Some ____ blanks were still empty. Compare with the example below, then be honest." : match ? "Your answer has the key words. Did you mean the same thing?" : "Compare your answer with the card. Close enough is fine; be honest.";
     body.append(verdict);
   }
   buttons.append(
