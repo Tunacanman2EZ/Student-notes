@@ -2,7 +2,7 @@
 
 A free study app for students: keep your end-of-lesson notes, find anything fast, and study week by week.
 Your notes stay in your own browser.
-Built by Tunacan.
+Built by Tunacan (idea, design, testing). Code written with Claude as an AI pair programmer.
 
 **Your notes stay on your computer.** Nothing is uploaded unless you choose to share. The app runs in your
 browser, and your notes are saved in your browser's own database.
