@@ -10,7 +10,8 @@
 1. In the sidebar, open a class and click **🧠 Quiz** (the whole class), or on a Week page click **🧠 Quiz** (that week).
    The button shows how many cards are due.
 2. Read the card. Say or type your answer.
-3. **Show answer** (Space, or Enter in the box).
+3. Stuck? **💡 Hint** (H) shows the answer's shape ("p······· (8 letters)"); **Another hint** shows its first half.
+   Then **Show answer** (Space, or Enter in the box).
 4. Be honest: **✗ Missed it** (1) or **✓ Knew it** (2). Missed cards come back at the end of the round.
 5. At the end: your score, and the cards worth another look.
 
@@ -23,7 +24,8 @@ Code boxes and course welcome lessons are skipped. At most 6 cards per lesson.
 
 ## The schedule (Leitner boxes)
 Knew it: the card moves up a box and comes back in 1, 3, 7, 14, then 30 days.
-Missed it: back to box 1, tomorrow. A round is the due cards first, then up to 10 new ones, 20 at most.
+Missed it: back to box 1, tomorrow. Knew it with a hint: stays in its box and comes back tomorrow, so you
+also get it once without help (a hint helps you learn, but doesn't prove you know it yet). A round is the due cards first, then up to 10 new ones, 20 at most.
 A card counts as "learned" from box 3 (you knew it 3 times in a row, days apart).
 
 ## Safety

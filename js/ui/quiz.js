@@ -1,7 +1,8 @@
 // Notes Vault: SCREEN LAYER, the quiz (flash cards from your own notes)
 // Opens over the page. One card at a time:
 //   1. Read the front. Try to answer: say it, or type it in the box (typing makes you commit).
-//   2. "Show answer" (Space). Be honest with yourself.
+//   2. Stuck? "Hint" (H) shows the answer's shape, then its first half. Then "Show answer" (Space).
+//      A card you get with a hint comes back tomorrow, so you also get it once without help.
 //   3. "Missed it" (1) or "Knew it" (2). Missed cards come back at the end of this round.
 // Your boxes and due dates are saved in this browser and in your backups, never shared.
 
@@ -15,7 +16,7 @@ function openQuiz(notes, title) {
   Quiz.cards = makeCards(notes);
   Quiz.title = title;
   Quiz.round = pickRound(Quiz.cards, App.quiz, quizToday());
-  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.missed = []; Quiz.retry = new Set();
+  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.withHint = 0; Quiz.hints = 0; Quiz.typed = ""; Quiz.missed = []; Quiz.retry = new Set();
   const dlg = $("quiz-dialog");
   if (!dlg.open) dlg.showModal();
   drawQuiz();
@@ -55,14 +56,28 @@ function drawQuiz() {
   typed.id = "quiz-typed";
   typed.rows = 2;
   typed.placeholder = "Type your answer (optional), then press Show answer";
+  typed.value = Quiz.typed || "";
   body.append(typed);
 
   const buttons = document.createElement("div");
   buttons.className = "quiz-buttons";
+  if (Quiz.hints) {   // hints asked for so far on this card
+    for (let h = 1; h <= Quiz.hints; h++) {
+      const line = document.createElement("div");
+      line.className = "quiz-hint";
+      line.textContent = `Hint ${h}: ${hintFor(card, h)}`;
+      body.insertBefore(line, typed);
+    }
+  }
   if (!Quiz.shown) {
     const show = button("Show answer", "", () => { Quiz.shown = true; Quiz.typed = typed.value; drawQuiz(); });
     show.title = "Space";
     buttons.append(show);
+    if (Quiz.hints < HINT_LEVELS) {
+      const hint = button(Quiz.hints ? "Another hint" : "💡 Hint", "ghost quiz-hint-btn", () => { Quiz.typed = typed.value; Quiz.hints++; drawQuiz(); });
+      hint.title = "H";
+      buttons.append(hint);
+    }
     body.append(buttons);
     typed.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); show.click(); } });
     $("quiz-body").focus();   // so Space shows the answer; click the box to type instead
@@ -100,20 +115,20 @@ async function answer(knewIt) {
   const card = Quiz.round[Quiz.i];
   const before = App.quiz;
   // A card missed earlier this round only moves on once you know it; it isn't graded twice.
-  if (!Quiz.retry.has(card.id)) App.quiz = grade(App.quiz, card, knewIt, quizToday());
+  if (!Quiz.retry.has(card.id)) App.quiz = grade(App.quiz, card, knewIt, quizToday(), { hinted: Quiz.hints > 0 });
   if (!(await saveData({ quiz: App.quiz }))) { App.quiz = before; alert("Could not save your answer."); return; }
-  if (knewIt) { if (!Quiz.retry.has(card.id)) Quiz.right++; }
+  if (knewIt) { if (!Quiz.retry.has(card.id) && !Quiz.hints) Quiz.right++; else if (!Quiz.retry.has(card.id)) Quiz.withHint++; }
   else {
     if (!Quiz.retry.has(card.id)) Quiz.missed.push(card);
     Quiz.retry.add(card.id);
     Quiz.round.push(card);   // seen again at the end of this round
   }
-  Quiz.i++; Quiz.shown = false; Quiz.typed = "";
+  Quiz.i++; Quiz.shown = false; Quiz.typed = ""; Quiz.hints = 0;
   drawQuiz();
 }
 
 function drawDone(body, counts) {
-  const graded = Quiz.right + Quiz.missed.length;
+  const graded = Quiz.right + Quiz.withHint + Quiz.missed.length;
   if (!graded) {
     body.append(para(counts.due || counts.fresh ? "Nothing in this round." : "All caught up! Nothing is due here today. Come back tomorrow, or study another class."));
   } else {
@@ -121,6 +136,7 @@ function drawDone(body, counts) {
     h.className = "quiz-front";
     h.textContent = `${Quiz.right} of ${graded} known the first time`;
     body.append(h);
+    if (Quiz.withHint) body.append(para(`${Quiz.withHint} more with a hint (they come back tomorrow, to try without one).`));
     if (Quiz.missed.length) {
       body.append(para("Worth another look (they come back tomorrow):"));
       const list = document.createElement("ul");
@@ -168,5 +184,6 @@ function setUpQuiz() {
     if (e.key === " " && !/^(BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); const s = buttons.find(b => b.textContent === "Show answer"); if (s) s.click(); }
     if (e.key === "1") { const b = dlg.querySelector(".quiz-miss"); if (b) b.click(); }
     if (e.key === "2") { const b = dlg.querySelector(".quiz-knew"); if (b) b.click(); }
+    if (e.key === "h" || e.key === "H") { const b = dlg.querySelector(".quiz-hint-btn"); if (b) b.click(); }
   });
 }

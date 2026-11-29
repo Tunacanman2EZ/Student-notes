@@ -12,7 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
-const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches } = require("../js/core/quiz.js");
+const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
@@ -247,6 +247,18 @@ check("quiz: knew it moves up a box, missed goes back to box 1 for tomorrow", ()
   assert.deepEqual([st.c.box, st.c.due], [2, "2026-12-02"]);
   st = grade(st, card, false, "2026-12-02");
   assert.deepEqual([st.c.box, st.c.due], [1, "2026-12-03"]);
+});
+check("quiz: hint 1 shows the shape, hint 2 the first half, never the whole answer", () => {
+  assert.equal(hintFor({ back: "practice" }, 1), "p·······  (8 letters)");
+  assert.equal(hintFor({ back: "practice" }, 2), "prac …");
+  assert.ok(!hintFor({ back: "who are you?" }, 2).includes("you?"));
+});
+check("quiz: knew it with a hint keeps the box and comes back tomorrow", () => {
+  let st = grade({}, { id: "c" }, true, "2026-11-28");
+  st = grade(st, { id: "c" }, true, "2026-11-29");
+  st = grade(st, { id: "c" }, true, "2026-12-02", { hinted: true });
+  assert.deepEqual([st.c.box, st.c.due], [2, "2026-12-03"]);
+  assert.equal(grade({}, { id: "n" }, true, "2026-11-28", { hinted: true }).n.box, 1);
 });
 check("quiz: the date math crosses months and years", () => assert.equal(addDays("2026-12-25", 14), "2027-01-08"));
 check("quiz: a round has due cards and new ones, never cards due later", () => {

@@ -118,9 +118,33 @@ function addDays(day, days) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+// ---------- hints ----------
+// Two hints, each giving a little more, never the whole answer:
+//   1: the shape: first letter of each word, the rest as dots ("p······· (8 letters)")
+//   2: the first half of the answer, the rest still hidden
+// Hints help you get there, but a card answered with a hint isn't fully learned yet,
+// so it doesn't move up a box (see grade).
+const HINT_LEVELS = 2;
+function hintFor(card, level) {
+  const answer = card.back || "";
+  if (level <= 1) {
+    const words = answer.split(/\s+/).filter(Boolean);
+    const shape = words.slice(0, 8).map(w => w[0] + "·".repeat(Math.max(0, Math.min(w.length, 14) - 1))).join(" ") + (words.length > 8 ? " …" : "");
+    return words.length === 1 ? `${shape}  (${answer.length} letters)` : `${shape}  (${words.length} words)`;
+  }
+  const half = Math.max(1, Math.ceil(answer.length / 2));
+  const cut = answer.length > 12 ? answer.slice(0, half).replace(/\s+\S*$/, "") || answer.slice(0, half) : answer.slice(0, half);
+  return cut + " …";
+}
+
 // state = { [cardId]: { box, due, seen } }. Returns the new state (the old one isn't changed).
-function grade(state, card, knewIt, today) {
+// knewIt with { hinted: true }: you got there with help, so the card stays in its box and comes back tomorrow.
+function grade(state, card, knewIt, today, { hinted = false } = {}) {
   const old = state[card.id] || { box: 0, seen: 0 };
+  if (knewIt && hinted) {
+    const box = Math.max(1, old.box);
+    return { ...state, [card.id]: { box, due: addDays(today, 1), seen: (old.seen || 0) + 1, last: today } };
+  }
   const box = knewIt ? Math.min(old.box + 1, BOX_DAYS.length - 1) : 1;
   const due = knewIt ? addDays(today, BOX_DAYS[box]) : addDays(today, 1);
   return { ...state, [card.id]: { box, due, seen: (old.seen || 0) + 1, last: today } };
@@ -154,4 +178,4 @@ function typedMatches(typed, answer) {
   return want.length > 0 && want.every(w => got.has(w));
 }
 
-if (typeof module !== "undefined") module.exports = { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
+if (typeof module !== "undefined") module.exports = { hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
