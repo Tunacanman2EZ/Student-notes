@@ -159,6 +159,7 @@ function makeCards(notes, perNote = 10, perNoteCode = 5) {
     const mine = (note.struggles || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#str-${c.id}`, noteId: note.id, section: c.type === "core" ? "KEY IDEA" : "STRUGGLE", source: `${c.front} → ${c.back}`,
       kind: "pair", front: c.front, back: c.back, why: c.why || "", hint: c.hint || "", example: c.example || "", template: c.template || "", solution: c.solution || "", own: true,
+      answer: ANSWER_PROMPTS[c.answer] ? c.answer : "",
       struggle: c.type !== "core", core: c.type === "core" }))
       .concat((note.cards || []).filter(c => c && c.front && c.back).map(c => ({
       id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,
@@ -224,6 +225,30 @@ function hintFor(card, level) {
 const COMMENT_LINE = /^\s*(#|--|\/\/|<!--|\/\*|\{\/\*)/;   // Python/shell, SQL, JS, HTML, CSS, JSX
 const isCodeLine = l => l.trim() !== "" && !COMMENT_LINE.test(l);
 const blankLine = l => l.match(/^\s*/)[0] + "____";
+
+// What form the answer takes, set on each checked card: "code" (a command or code to write),
+// "short" (a word, name, number or choice) or "words" (an explanation). Shown under the question.
+const ANSWER_PROMPTS = {
+  code: "Write the command or code.",
+  short: "Give a short answer.",
+  words: "Explain in a sentence or two.",
+};
+
+// The line under a card's question: where the card comes from, then what kind of answer it wants.
+// e.g. "Common mistake · Write the command or code."
+function cardInstruction(card, misses = 0) {
+  const parts = [];
+  if (card.struggle) parts.push("Common mistake");
+  else if (card.core) parts.push("Key idea");
+  else if (/^CORRECTION/.test(card.section || "")) parts.push("Correction from the lesson");
+  else if (card.section === "MY STICKY NOTE") parts.push("From your sticky note");
+  const asks = /\?\s*$/.test(card.front || "");
+  if (card.kind === "pair") parts.push(ANSWER_PROMPTS[card.answer] || (asks ? "Answer the question." : "What goes with this?"));
+  else if (card.kind === "code") parts.push(card.ask);
+  else parts.push("Fill in the blank.");
+  if (misses >= 2) parts.push(`missed ${misses} times`);
+  return parts.filter(Boolean).join(" · ");
+}
 
 function practiceLevel(card, state) {
   if (!card.template || !card.solution) return 0;
@@ -351,4 +376,4 @@ function typedMatches(typed, answer) {
   return want.length > 0 && want.every(w => got.has(w));
 }
 
-if (typeof module !== "undefined") module.exports = { DECKS, deckCards, drillRound, practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };
+if (typeof module !== "undefined") module.exports = { ANSWER_PROMPTS, cardInstruction, DECKS, deckCards, drillRound, practiceLevel, practiceText, solutionCode, fillNextLine, cardPriority, isWeak, goodCard, wordRarity, hintFor, HINT_LEVELS, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, BOX_DAYS };

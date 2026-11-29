@@ -137,18 +137,13 @@ function drawQuiz() {
   where.textContent = `Card ${Quiz.i + 1} of ${Quiz.round.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "");
   const front = document.createElement("div");
   front.className = "quiz-front quiz-question";
-  const asks = /\?\s*$/.test(card.front);   // already a question: no arrow
+  const asks = /[?.]\s*$/.test(card.front) || !!card.answer;   // a question or an instruction ("Write the..."): no arrow
   withCode(front, card.kind === "pair" && !asks ? `${card.front} → ?` : card.front);
   if (card.kind === "code") front.classList.add("quiz-code");
   const hint = document.createElement("div");
   hint.className = "muted";
-  hint.textContent = card.kind === "pair" ? (asks ? "Answer the question." : "What goes with this?") : card.kind === "code" ? card.ask : "Fill in the blank.";
-  if (/^CORRECTION/.test(card.section)) hint.textContent += " (from a correction: the lesson got this wrong at first)";
-  if (card.struggle) hint.textContent += " (a real struggle from your lessons)";
-  if (card.core) hint.textContent += " (a key idea from this lesson, checked)";
   const st = App.quiz[card.id];
-  if (st && (st.misses || 0) >= 2) hint.textContent += ` · you've missed this ${st.misses} times`;
-  if (card.section === "MY STICKY NOTE") hint.textContent += " (from your sticky note)";
+  hint.textContent = cardInstruction(card, st ? st.misses || 0 : 0);   // e.g. "Common mistake · Write the command or code."
   body.append(where, front, hint);
 
   const typed = document.createElement("textarea");
@@ -160,7 +155,7 @@ function drawQuiz() {
   if (level) {   // a code card: the help fades as you learn it (levels 1–4)
     const say = ["", "Level 1 of 4: fill in the ____ blank.", "Level 2 of 4: write the missing line under its comment.",
       "Level 3 of 4: write the code for each comment.", "Level 4 of 4: write it all from memory."][level];
-    hint.textContent = say + (card.struggle ? " (a real struggle from your lessons)" : "");
+    hint.textContent = (card.struggle ? "Common mistake · " : card.core ? "Key idea · " : "") + say;
     if (!Quiz.typed && !Quiz.started) typed.value = practiceText(card, level);
     Quiz.started = true;
     typed.rows = Math.min(14, Math.max(4, (card.solution || card.template).split("\n").length + 1));
