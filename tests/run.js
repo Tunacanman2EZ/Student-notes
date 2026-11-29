@@ -14,7 +14,7 @@ const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = req
 const { relatedNotes } = require("../js/core/related.js");
 const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
-const { refinePrompt, checkRefined, splitAnswer } = require("../js/core/refine.js");
+const { refinePrompt, checkRefined, splitAnswer, chunkNotes, pasteWarnings } = require("../js/core/refine.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
@@ -83,6 +83,12 @@ const NOW = new Date(2026, 10, 26);
   check("chat lines are refused", () => assert.ok(!checkRefined(good + "\nYOU: why 409?\nTutor: because...").ok));
   check("the tutor's opening is refused", () => assert.ok(!checkRefined(good + "\n- Welcome to your next lesson!").ok));
   check("a git commit id is not a secret", () => assert.ok(checkRefined(good + "\n- commit 548670a1b615313e030ca732968b3536e38401e4").ok));
+  check("a big class is cut into pieces of 8", () => assert.deepEqual(chunkNotes([...Array(19).keys()]).map(c => c.length), [8, 8, 3]));
+  check("paste warnings: a lesson chat", () => assert.ok(pasteWarnings({ text: "YOU: what is 409?\nTutor: a conflict" })[0].includes("lesson chat")));
+  check("paste warnings: the tutor's opening", () => assert.ok(pasteWarnings({ text: "Welcome to your next lesson: Objects" })[0].includes("lesson chat")));
+  check("paste warnings: a password", () => assert.ok(pasteWarnings({ text: 'login password = "hunter22"' })[0].includes("Sticky note")));
+  check("paste warnings: an email", () => assert.ok(pasteWarnings({ text: "mail me at bob@school.edu" })[0].includes("email")));
+  check("paste warnings: clean notes have none", () => assert.deepEqual(pasteWarnings({ text: "Loops repeat code.", title: "Loops" }), []));
   check("a week's answer splits by lesson", () => {
     const parts = splitAnswer("Sure!\n===== LESSON 1 =====\nIN PLAIN WORDS\na\n\n**===== LESSON 2: Methods =====**\nIN PLAIN WORDS\nb", 2);
     assert.equal(parts[0], "IN PLAIN WORDS\na"); assert.ok(parts[1].startsWith("IN PLAIN WORDS\nb"));

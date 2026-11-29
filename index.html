@@ -62,36 +62,52 @@
     <!-- THE PASTE BOX: paste one note or a whole class. Click the heading to open or close it. -->
     <section class="card panel" id="add-panel" hidden>
       <h2>Add notes</h2>
+      <ol class="add-steps">
+        <li class="on">Paste</li><li>Check</li><li>✨ Make it nice</li><li class="muted">Share (if you want)</li>
+      </ol>
 
-      <label for="note-text">Paste one note, or a whole class</label>
-      <textarea id="note-text" rows="10" placeholder="Paste from Facebook here...&#10;&#10;If it has &quot;Lesson 1:&quot;, &quot;Lesson 2:&quot;... lines, it gets split into one note per lesson."></textarea>
+      <label for="note-text">1. Paste your notes: one lesson, or a whole class</label>
+      <p class="muted add-what"><strong>Paste:</strong> your end-of-lesson notes, or notes you wrote yourself.
+        <strong>Don't paste:</strong> the lesson itself or the lesson chat. It belongs to your school, so it can't be shared.
+        Keep passwords and test logins in a 📝 Sticky note instead.</p>
+      <textarea id="note-text" rows="10" placeholder="Paste your notes here.&#10;&#10;A whole class? Start each lesson with a line like &quot;Lesson 1: Variables&quot; and it gets split into one note per lesson."></textarea>
 
       <div class="row">
         <div>
-          <label for="note-class">Class</label>
-          <input id="note-class" list="class-list" placeholder="e.g. Motivation Psychology">
+          <label for="note-class">Class <span class="muted">(pick one of yours, or type a new name)</span></label>
+          <input id="note-class" list="class-list" placeholder="e.g. PY101: Introduction to Python">
           <datalist id="class-list"></datalist>
         </div>
         <div>
-          <label for="note-topic">Topic <span class="muted">(single notes only)</span></label>
+          <label for="note-topic">Topic <span class="muted">(one note only: what it's about)</span></label>
           <input id="note-topic" placeholder="e.g. Loops">
         </div>
         <div>
-          <label for="note-date">Date</label>
+          <label for="note-date">Date <span class="muted">(filled in if your notes have one)</span></label>
           <input id="note-date" type="date">
           <small id="date-hint"></small>
         </div>
       </div>
 
-      <button id="check-btn">Check it</button>
+      <button id="check-btn">2. Check it</button>
       <p id="message"></p>
 
-      <!-- PREVIEW: shows how the paste will be split, before anything is saved -->
+      <!-- PREVIEW: shows how the paste will be split, and any problems, before anything is saved -->
       <div id="preview" hidden>
         <h3 id="preview-title"></h3>
+        <p id="preview-warn" class="add-warn" hidden></p>
         <ol id="preview-list"></ol>
         <button id="save-all-btn">Save all</button>
         <button id="cancel-btn" class="ghost">Cancel</button>
+      </div>
+
+      <!-- NEXT: right after saving, make the new notes nice -->
+      <div id="add-next" hidden>
+        <h3>3. ✨ Make them nice</h3>
+        <p class="muted">Turns your new notes into tidy study notes with any AI, so search, the quiz and sharing work best.
+          Each button does up to 8 lessons in one copy and paste.</p>
+        <div id="add-next-buttons" class="add-next-buttons"></div>
+        <p class="muted">Then, if you like, open <strong>Share</strong> to give them to other students.</p>
       </div>
     </section>
 

@@ -121,4 +121,23 @@ function splitAnswer(raw, count) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { refinePrompt, checkRefined, splitAnswer, fixHeadings, SECTION_NAMES };
+// A big class goes to the AI in pieces, so it doesn't run out of room and skip lessons.
+const CHUNK = 8;
+function chunkNotes(notes, size = CHUNK) {
+  const out = [];
+  for (let i = 0; i < notes.length; i += size) out.push(notes.slice(i, i + size));
+  return out;
+}
+
+// What would stop a note being shared, said before it's even saved. [] when it's fine.
+function pasteWarnings(note) {
+  const out = [];
+  const t = [note.text, note.title].join("\n");
+  if (CHAT_LINE.test(t) || TUTOR_WORDS.test(t) || /\blesson chat\b/i.test(note.title || "")) out.push("looks like the lesson chat, so it can't be shared");
+  const secret = Rules.findSecrets(note.text)[0];
+  if (secret) out.push(`has ${secret.what}: move it to a 📝 Sticky note`);
+  if (Rules.hidePersonalInfo(note.text).hidden) out.push("has an email or phone number (it's hidden when shared)");
+  return out;
+}
+
+if (typeof module !== "undefined") module.exports = { chunkNotes, pasteWarnings, CHUNK, refinePrompt, checkRefined, splitAnswer, fixHeadings, SECTION_NAMES };

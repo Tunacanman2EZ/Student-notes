@@ -484,3 +484,15 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--border-2)
 #tour-bubble[hidden] { display: none; }
 #tour-bubble p { margin: 6px 0 12px; line-height: 1.45; }
 .tour-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Add notes: the 4 steps, warnings in the preview, and "make them nice" after saving */
+.add-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 var(--gap); counter-reset: step; }
+.add-steps li { counter-increment: step; padding: 4px 10px; border: 1px solid var(--border-2); border-radius: 999px; font-size: 0.85rem; color: var(--muted); }
+.add-steps li::before { content: counter(step) ". "; }
+.add-steps li.on { border-color: var(--accent); color: var(--text); }
+.add-what { margin: 4px 0 8px; font-size: 0.9rem; line-height: 1.45; }
+.add-warn { color: #f0d76b; }
+.add-warn[hidden], #add-next[hidden] { display: none; }
+#preview-list .warn { color: #f0d76b; font-size: 0.85rem; }
+#add-next { margin-top: var(--gap); padding-top: var(--gap); border-top: 1px solid var(--border); }
+.add-next-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
