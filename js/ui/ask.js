@@ -53,7 +53,7 @@ function renderAsk(query, results) {
   const isQuestion = looksLikeQuestion(query);
   if (!isQuestion || !results.length) { box.hidden = true; return; }
 
-  const lines = answerFrom(results);
+  const lines = answerFrom(results, undefined, undefined, { noSticky: App.recording });
   box.hidden = false;
   if (!lines.length) {
     const p = document.createElement("p");

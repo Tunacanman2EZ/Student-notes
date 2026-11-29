@@ -18,6 +18,7 @@ async function start() {
   App.classmates = data.classmates || [];
   App.quiz = data.quiz || {};
   App.render = renderAll;
+  setUpRecording();   // first, so nothing private is drawn before it's on
   setUpToolbar();
   setUpSidebar();
   setUpAddBox();

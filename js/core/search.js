@@ -63,8 +63,9 @@ const noteCache = new WeakMap();
 
 function wordsOf(s) { return s.match(/[a-z0-9_]+(?:'[a-z]+)?/g) || []; }
 
-function indexNote(note) {
-  const raw = FIELDS.map(f => note[f] || "");
+// noSticky (Recording mode): the sticky note is left out, so a search can't reveal it.
+function indexNote(note, noSticky = false) {
+  const raw = FIELDS.map(f => f === "sticky" && noSticky ? "" : note[f] || "");
   const hit = noteCache.get(note);
   if (hit && hit.raw.every((r, i) => r === raw[i])) return hit;
   const fields = {}, words = new Set();
@@ -189,12 +190,12 @@ function scoreNote(entry, found, lib) {
   return score;
 }
 
-function searchNotes(notes, query, className = "") {
+function searchNotes(notes, query, className = "", opts = {}) {
   const terms = parseQuery(query);
   const inClass = notes.filter(n => !className || n.className === className);
   if (!terms.length) return inClass.map(note => ({ note, score: 0, snippet: "", where: null, terms: [], close: false }));
 
-  const entries = inClass.map(indexNote);
+  const entries = inClass.map(n => indexNote(n, !!opts.noSticky));
   const lib = libraryOf(notes, className, entries);
 
   // The tries, built only when needed (the close forms take a moment to find).

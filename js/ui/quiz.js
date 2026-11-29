@@ -13,7 +13,7 @@ function quizToday() { return localDay(); }   // localDay is in sticky.js: your 
 // Start a round for a set of notes (a whole class, or one week).
 function openQuiz(notes, title) {
   Quiz.notes = notes;
-  Quiz.all = makeCards(notes);
+  Quiz.all = makeCards(notes, undefined, undefined, { noSticky: App.recording });
   Quiz.title = title;
   const saved = loadPrefs().quizDeck;
   Quiz.deck = DECKS.includes(saved) && deckCards(Quiz.all, App.quiz, saved).length ? saved : "all";
@@ -333,7 +333,7 @@ function quizButton(notes, title, cls = "side-week side-quiz") {
   const label = document.createElement("span");
   label.textContent = "🧠 Quiz";
   b.append(label);
-  const due = quizCounts(makeCards(notes), App.quiz, quizToday()).due;
+  const due = quizCounts(makeCards(notes, undefined, undefined, { noSticky: App.recording }), App.quiz, quizToday()).due;
   if (due) { const c = document.createElement("span"); c.className = "side-count quiz-due"; c.textContent = `${due} due`; b.append(c); }
   b.addEventListener("click", () => openQuiz(notes, title));
   return b;

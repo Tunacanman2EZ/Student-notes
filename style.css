@@ -60,7 +60,7 @@ small { color: var(--good); font-size: 0.8rem; }
 #topbar .shell { min-height: var(--topbar); align-items: center; }
 .brand h1 { margin: 0; font-size: 1.35rem; }
 .brand .sub { margin: 0; color: var(--muted); font-size: 0.8rem; }
-#toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 34%) auto auto; gap: calc(var(--gap) * 0.75); align-items: center; }
+#toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 30%) auto auto auto; gap: calc(var(--gap) * 0.75); align-items: center; }
 
 /* ---------- inputs and buttons: one height, one corner ---------- */
 textarea, input, select {
@@ -361,7 +361,7 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
   #panel-tabs .panel-tab { padding: 0 8px; font-size: 0.85rem; white-space: normal; line-height: 1.2; }
 }
 @media (max-width: 560px) {
-  #toolbar { grid-template-columns: 1fr 1fr; }
+  #toolbar { grid-template-columns: 1fr 1fr 1fr; }
   #search, #class-filter { grid-column: 1 / -1; }
   .card-head-tools .muted { width: 100%; }
 }
@@ -507,3 +507,12 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 /* quiz: pick all cards, struggle cards, or the ones you keep missing */
 .quiz-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .quiz-picker[hidden] { display: none; }
+
+/* Recording mode: sticky notes hidden everywhere while you record or share your screen */
+body.recording .sticky-text, body.recording .sticky-input, body.recording .sticky-foot,
+body.recording .sticky-preview, body.recording .sticky-btn { display: none !important; }
+body.recording .sticky:not([hidden])::before { content: "📝 Sticky note hidden (Recording mode)"; color: #c9b96a; font-size: 0.85rem; }
+#recording-toggle[aria-pressed="true"] { background: #3b3519; border-color: #6b5f22; color: #fbeaa0; }
+#recording-badge { position: fixed; left: 12px; bottom: 12px; z-index: 50; background: #3b3519; color: #fbeaa0; border: 1px solid #6b5f22;
+  border-radius: 999px; padding: 6px 8px 6px 12px; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+#recording-badge[hidden] { display: none; }

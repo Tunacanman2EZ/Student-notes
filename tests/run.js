@@ -12,7 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
-const { cardInstruction, ANSWER_PROMPTS, deckCards, drillRound, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
+const { looksLikeLogin, cardInstruction, ANSWER_PROMPTS, deckCards, drillRound, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
 const { refinePrompt, checkRefined, splitAnswer, chunkNotes, pasteWarnings, aiImportPrompt, parseAiImport } = require("../js/core/refine.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
@@ -668,6 +668,33 @@ check("the instruction names the source, then the answer form", () => {
   assert.equal(cardInstruction({ kind: "pair", front: "Q?", struggle: true, answer: "short" }, 3), "Common mistake · Give a short answer. · missed 3 times");
   assert.equal(cardInstruction({ kind: "blank", front: "The ____ runs first." }), "Fill in the blank.");
   assert.ok(!Object.values(ANSWER_PROMPTS).some(p => /struggle/i.test(p)));
+});
+
+// ---- Recording mode and logins in sticky notes ----
+check("sticky lines with a login never become cards", () => {
+  for (const l of ["User A: player@example.com / not-a-real-pass", "-Body '{\"password\":\"x\"}'", "token: abc123", "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.e30.x", "API key 12345"])
+    assert.ok(looksLikeLogin(l), l);
+  for (const l of ["Hash passwords before saving them", "All tests pass now", "Tokens expire after 60 seconds", "PATCH changes only the fields sent"])
+    assert.ok(!looksLikeLogin(l), l);
+  const n = { id: "r1", className: "X", topic: "t", title: "T", text: "t", refined: "",
+    sticky: "User A: player@example.com / not-a-real-pass\nRemember PATCH changes only the fields you send" };
+  const lines = cardLines(n).filter(l => l.section === "MY STICKY NOTE").map(l => l.text);
+  assert.deepEqual(lines, ["Remember PATCH changes only the fields you send"]);
+});
+check("Recording mode leaves sticky notes out of cards, search and answers", () => {
+  const n = { id: "r2", className: "BE106: Backend project", topic: "Unit · Lesson 1", title: "Update endpoints",
+    text: "PATCH changes a team.", refined: "IN PLAIN WORDS\nPATCH changes a team.",
+    sticky: "Remember the zebra rule: PATCH changes only the fields you send" };
+  assert.ok(cardLines(n).some(l => l.section === "MY STICKY NOTE"));
+  assert.ok(!cardLines(n, { noSticky: true }).some(l => l.section === "MY STICKY NOTE"));
+  assert.ok(makeCards([n]).some(c => c.section === "MY STICKY NOTE"));
+  assert.ok(!makeCards([n], 10, 5, { noSticky: true }).some(c => c.section === "MY STICKY NOTE"));
+  assert.ok(makeCards([n]).some(c => c.section === "MY STICKY NOTE"), "turning it off brings them back");
+  assert.equal(searchNotes([n], "zebra").length, 1);
+  assert.equal(searchNotes([n], "zebra", "", { noSticky: true }).length, 0);
+  const res = searchNotes([n], "what does patch change");
+  assert.ok(answerFrom(res).some(l => /zebra/.test(l.text || "")));
+  assert.ok(!answerFrom(res, 3, 2, { noSticky: true }).some(l => /zebra/.test(l.text || "")));
 });
 
 // ---------- result ----------

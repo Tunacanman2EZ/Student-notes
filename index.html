@@ -19,6 +19,7 @@
         <select id="class-filter" aria-label="Pick a class"></select>
         <button id="help-open" class="ghost small top-link" title="How to use Notes Vault">❓ Help</button>
         <button id="privacy-open" class="ghost small top-link" title="What happens to your notes">🔒 Privacy</button>
+        <button id="recording-toggle" class="ghost small top-link" aria-pressed="false" title="Hide your sticky notes while you record or share your screen (Alt+R)">🙈 Recording</button>
       </div>
     </div>
   </header>
@@ -278,6 +279,9 @@
         If you need to keep something like a <strong>test login</strong> for a class project, put it in a <strong>📝 Sticky note</strong>:
         stickies stay in this browser and are never shared. They are plain text, though, and go into your backup file,
         so never keep a real password for a real account there. Use a password manager for those.</p>
+      <p><strong>Recording or sharing your screen?</strong> Click <strong>🙈 Recording</strong> at the top (or press Alt+R) first.
+        Sticky notes are then hidden everywhere: on the lessons, in search, in Ask my notes and in the quiz. Click it again when you're done.
+        Sticky lines with an email, a password or a token never become flash cards, even with Recording off.</p>
       <h3>Keep a backup</h3>
       <p>Because your notes live only in this browser, clearing its data deletes them. Use <strong>Backup → Download backup</strong>
         and keep the file somewhere safe. <strong>Load a file</strong> brings everything back.</p>
@@ -402,10 +406,13 @@
   <script src="js/ui/ask.js"></script>
   <script src="js/ui/related.js"></script>
   <script src="js/ui/sticky.js"></script>
+  <script src="js/ui/recording.js"></script>
   <script src="js/ui/quiz.js"></script>
   <script src="js/ui/cards.js"></script>
   <script src="js/ui/refine.js"></script>
   <script src="js/ui/help.js"></script>
+  <!-- Recording mode: a reminder that stays on screen while sticky notes are hidden -->
+  <div id="recording-badge" hidden>🙈 Recording mode: sticky notes hidden <button id="recording-off" class="ghost small">Turn off</button></div>
   <script src="js/main.js"></script>
 </body>
 </html>

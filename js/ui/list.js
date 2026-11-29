@@ -111,7 +111,7 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
 
     const sticky = stickyBox(note, showPreview);
     const stickyBtn = document.createElement("button");
-    stickyBtn.className = "small ghost";
+    stickyBtn.className = "small ghost sticky-btn";
     stickyBtn.textContent = "📝 Sticky note";
     stickyBtn.addEventListener("click", () => sticky.openEditor());
     actions.append(stickyBtn);
@@ -239,7 +239,7 @@ function renderList(skipList = false) {
   }
 
   const terms = parseQuery(View.query);
-  let results = searchNotes(App.notes, View.query, View.className);
+  let results = searchNotes(App.notes, View.query, View.className, { noSticky: App.recording });
   if (!terms.length) {   // no search: the usual order (newest class first, then lesson order)
     const order = new Map(sortNotes(App.notes).map((n, i) => [n, i]));
     results.sort((a, b) => order.get(a.note) - order.get(b.note));
