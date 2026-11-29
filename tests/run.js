@@ -123,6 +123,25 @@ check("title matches rank first", () => {
   const two = [{ ...lib[1], id: "a", title: "x", text: "hashing" }, { ...lib[1], id: "b" }];
   assert.deepEqual(searchNotes(two, "hashing").map(r => r.note.id), ["b", "a"]);
 });
+check("a one-letter typo still finds the note, marked close", () => {
+  const r = searchNotes(lib, "scrpyt");
+  assert.deepEqual(r.map(x => x.note.id), ["2"]);
+  assert.equal(r[0].close, true);
+  assert.deepEqual(r[0].terms, ["scrypt"]);
+});
+check("small words in a question are skipped", () => assert.deepEqual(searchNotes(lib, "how is the scrypt").map(r => r.note.id), ["2"]));
+check("plural finds singular", () => assert.deepEqual(searchNotes(lib, "results").map(r => r.note.id), ["3"]));
+check("a close match never ranks above an exact one", () => {
+  const two = [{ id: "e", className: "X", title: "hashes", text: "", refined: "" }, { id: "c", className: "X", title: "hash", text: "", refined: "" }];
+  const r = searchNotes(two, "hashes");
+  assert.deepEqual(r.map(x => [x.note.id, x.close]), [["e", false], ["c", true]]);
+});
+check("search sees an edited note", () => {
+  const n = [{ id: "z", className: "X", title: "old", text: "", refined: "" }];
+  assert.equal(searchNotes(n, "brandnew").length, 0);
+  n[0].refined = "brandnew words";
+  assert.equal(searchNotes(n, "brandnew").length, 1);
+});
 check("snippet shows the text around the match", () => assert.ok(makeSnippet("a ".repeat(200) + "TARGET word", ["target"]).includes("TARGET word")));
 check("search never changes notes", () => {
   const before = JSON.stringify(lib);

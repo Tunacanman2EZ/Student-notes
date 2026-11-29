@@ -220,10 +220,12 @@ function renderList(skipList = false) {
   }
 
   const open = terms.length > 0 && results.length <= MAX_AUTO_OPEN;
-  for (const r of results) list.append(noteCard(r.note, { terms, snippet: r.snippet, where: r.where, open }));
+  for (const r of results) list.append(noteCard(r.note, { terms: r.terms && r.terms.length ? r.terms : terms, snippet: r.snippet, where: r.where, open }));
 
   const total = View.className ? App.notes.filter(n => n.className === View.className).length : App.notes.length;
-  $("result-count").textContent = terms.length ? `${results.length} of ${total} notes` : `${total} notes`;
+  const closeCount = results.filter(r => r.close).length;
+  $("result-count").textContent = !terms.length ? `${total} notes`
+    : `${results.length} of ${total} notes` + (closeCount ? ` (${closeCount} close match${closeCount === 1 ? "" : "es"} at the end)` : "");
   const empty = $("empty-message");
   empty.hidden = results.length > 0;
   empty.textContent = !App.notes.length ? "No notes yet. Open \"Add notes\" above to paste your first class."
