@@ -442,3 +442,4 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .flip-card:hover { background: var(--surface-2); border-color: var(--accent); }
 .flip-card.flipped { border-color: var(--good); }
 .flip-card .quiz-back { margin: 0; }
+.quiz-code { font-family: ui-monospace, monospace; font-size: 1rem; font-weight: 500; background: var(--input); border-radius: var(--radius-sm); padding: 10px 12px; }

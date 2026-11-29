@@ -17,8 +17,10 @@
 
 ## Where cards come from (never invented)
 Your sticky notes, and the KEY POINTS, CORRECTION, IN PLAIN WORDS and KEY IDEAS parts of refined notes.
-Code boxes and course welcome lessons are skipped. At most 6 cards per lesson.
+Course welcome lessons are skipped. Up to 10 text cards and 5 code cards per lesson.
 - "A → B", "A: B", "A = B" lines: front A, back B.
+- A code line with a comment on it (`db.session.add(team)  # stage the new team`):
+  "What does this line do?", or "What does this print?" for print and console.log lines.
 - Other lines: fill in the blank. The hidden word is chosen in this order: code
   (`table_info(user)`), an acronym (JWT), a number (409), a word from the lesson title, then the longest word.
 
@@ -46,3 +48,9 @@ backups, and never shared.
 In the quiz window, **Flip cards** shows every card for that class or week, front first. Click or
 press Space to flip, ← → to move, **Shuffle** to mix them. Nothing is scored: it's for looking
 over. Use **Quiz** when you want the spacing to work for you.
+
+## How many cards
+Across all 17 classes in the vault (558 lessons): **5,233 cards** (2,703 fill-in-the-blank,
+1,820 question-and-answer pairs, 710 code cards), plus any you write yourself.
+A round has the due cards plus up to 10 new ones, so the pile never buries you: press
+**Next round** for more.

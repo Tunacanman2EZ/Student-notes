@@ -54,10 +54,11 @@ function drawFlip(body) {
   face.setAttribute("aria-label", Flip.flipped ? "Answer side. Click to see the question." : "Question side. Click to see the answer.");
   const side = document.createElement("div");
   side.className = Flip.flipped ? "quiz-back" : "quiz-front";
-  side.textContent = Flip.flipped ? card.back : (card.kind === "pair" ? card.front : card.front);
+  side.textContent = Flip.flipped ? card.back : card.front;
+  if (!Flip.flipped && card.kind === "code") side.classList.add("quiz-code");
   const tip = document.createElement("div");
   tip.className = "muted";
-  tip.textContent = Flip.flipped ? (card.kind === "blank" ? card.source : "Answer") : "Click to flip";
+  tip.textContent = Flip.flipped ? (card.kind === "blank" ? card.source : "Answer") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
   face.append(side, tip);
   face.addEventListener("click", () => { Flip.flipped = !Flip.flipped; drawQuiz(); });
   const buttons = document.createElement("div");
@@ -103,9 +104,10 @@ function drawQuiz() {
   const front = document.createElement("div");
   front.className = "quiz-front";
   front.textContent = card.kind === "pair" ? `${card.front} → ?` : card.front;
+  if (card.kind === "code") front.classList.add("quiz-code");
   const hint = document.createElement("div");
   hint.className = "muted";
-  hint.textContent = card.kind === "pair" ? "What goes with this?" : "Fill in the blank.";
+  hint.textContent = card.kind === "pair" ? "What goes with this?" : card.kind === "code" ? card.ask : "Fill in the blank.";
   if (/^CORRECTION/.test(card.section)) hint.textContent += " (from a correction: the lesson got this wrong at first)";
   if (card.section === "MY STICKY NOTE") hint.textContent += " (from your sticky note)";
   body.append(where, front, hint);

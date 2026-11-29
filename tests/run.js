@@ -275,6 +275,13 @@ check("flash cards: a backup brings cards back and never removes yours", () => {
   mergeNotes(mine, [{ className: "X", topic: "L1", text: "t", cards: [{ id: "a", front: "f", back: "b" }, { id: "z", front: "f2", back: "b2" }] }]);
   assert.deepEqual(mine[0].cards.map(c => c.id), ["a", "z"]);
 });
+check("quiz: a code line with a comment asks what it does (or prints)", () => {
+  const n = { id: "k", title: "t", refined: "CODE\n```python\ndb.session.add(team)  # explanation - stage the new team\nprint(len([1, 2]))  # 2\n# just a comment line\n```" };
+  const cards = makeCards([n]);
+  assert.deepEqual(cards.map(c => [c.kind, c.ask, c.front, c.back]), [
+    ["code", "What does this line do?", "db.session.add(team)", "stage the new team"],
+    ["code", "What does this print?", "print(len([1, 2]))", "2"]]);
+});
 check("quiz: the date math crosses months and years", () => assert.equal(addDays("2026-12-25", 14), "2027-01-08"));
 check("quiz: a round has due cards and new ones, never cards due later", () => {
   const cards = [{ id: "due" }, { id: "later" }, { id: "new1" }, { id: "new2" }];

@@ -8,6 +8,7 @@
 //   - your sticky notes, KEY POINTS lines, CORRECTION lines and IN PLAIN WORDS sentences
 //   - "A → B", "A: B", "A = B" lines become: front A, back B
 //   - other lines become fill-in-the-blank: the most important word is hidden
+//   - a code line with a comment becomes "What does this line do?" (or "What does this print?")
 // Each card remembers a "box" (Leitner system). Knew it → next box, seen again later.
 // Missed it → back to box 1, seen again this round and tomorrow.
 
@@ -35,7 +36,12 @@ function cardLines(note) {
   let section = "", inCode = false;
   for (const raw of (note.refined || "").split("\n")) {
     if (raw.startsWith("```")) { inCode = !inCode; continue; }
-    if (inCode) continue;
+    if (inCode) {   // a code line with a comment on it: "what does this do?" card
+      const m = raw.match(CODE_COMMENT);
+      const prints = m && /^\s*(print|console\.log)\(/.test(m[1]);
+      if (m && !/^\s*(#|\/\/)/.test(raw) && (prints || m[3].trim().length >= 6)) out.push({ text: m[1].trim(), answer: m[3].trim(), section: "CODE", code: true });   // short comments only make sense as output
+      continue;
+    }
     const t = raw.trim();
     if (CAPS.test(t)) { section = t; continue; }
     if (/^—+ YOUR NOTES/.test(t)) { section = ""; continue; }
@@ -49,6 +55,9 @@ function cardLines(note) {
   }
   return out;
 }
+
+// A code line followed by its comment: `db.session.add(team)  # stage the new team`
+const CODE_COMMENT = /^(.{4,100}?)\s+(#|\/\/)\s+(?:explanation\s*[-–:]\s*)?(.{1,160})$/;
 
 // "401 = who are you?" → front "401", back "who are you?"
 const SPLIT = /^(.{2,70}?)\s*(?:→|->|=>|:|=|\bmeans\b)\s+(.{3,})$/;
@@ -77,6 +86,10 @@ function keyWord(text, title = "") {
 function makeCard(note, line) {
   const id = cardId(note.id, line.text);
   const base = { id, noteId: note.id, section: line.section, source: line.text };
+  if (line.code) {
+    const prints = /^(print|console\.log)\(/.test(line.text);
+    return { ...base, kind: "code", front: line.text, ask: prints ? "What does this print?" : "What does this line do?", back: line.answer, source: `${line.text}   # ${line.answer}` };
+  }
   const m = line.text.match(SPLIT);
   if (m && !/https?$/.test(m[1]) && m[1].split(" ").length <= 9 && !/["'{[(]/.test(m[1]) && m[2].length <= 220) {
     return { ...base, kind: "pair", front: m[1].replace(/[.,;]$/, ""), back: m[2] };
@@ -87,9 +100,10 @@ function makeCard(note, line) {
   return { ...base, kind: "blank", front: line.text.slice(0, at) + "_____" + line.text.slice(at + word.length), back: word };
 }
 
-// Every card for these notes, at most `perNote` from each (the first lines of each part).
+// Every card for these notes: at most `perNote` from each lesson's text, plus up to
+// `perNoteCode` code cards (the first lines of each part).
 const cardCache = new WeakMap();   // note → its cards, rebuilt only when the note changes
-function makeCards(notes, perNote = 6) {
+function makeCards(notes, perNote = 10, perNoteCode = 5) {
   const cards = [];
   for (const note of notes) {
     if (/^welcome\b/i.test(note.title || "") && !(note.cards || []).length) continue;   // course welcomes make weak cards
@@ -101,14 +115,14 @@ function makeCards(notes, perNote = 6) {
       id: `${note.id}#own-${c.id}`, noteId: note.id, section: "MY CARD", source: `${c.front} → ${c.back}`,
       kind: "pair", front: c.front, back: c.back, own: true }));
     const seen = new Set();
-    let n = 0;
+    let n = 0, nc = 0;
     for (const line of (/^welcome\b/i.test(note.title || "") ? [] : cardLines(note))) {
-      if (n >= perNote) break;
+      if (line.code ? nc >= perNoteCode : n >= perNote) continue;
       const card = makeCard(note, line);
       if (!card || seen.has(card.id)) continue;
       seen.add(card.id);
       mine.push(card);
-      n++;
+      line.code ? nc++ : n++;
     }
     cardCache.set(note, { refined: note.refined, sticky: note.sticky, own: ownKey, perNote, cards: mine });
     cards.push(...mine);
