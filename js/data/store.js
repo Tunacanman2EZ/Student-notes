@@ -10,6 +10,7 @@
 //   info:    facts about the data: its version, and when each move happened
 //   backup:  when you last downloaded a backup, and how many notes it held   (for backup reminders)
 //   changed: when anything last changed (written automatically with every save)
+//   quiz:    your quiz card boxes and due dates, { cardId: { box, due, seen, last } }. Never shared.
 //   classmates: share files you loaded to compare with. Kept apart from your notes, never mixed in,
 //            and left out of your backups (they're other people's notes).
 //
@@ -140,7 +141,8 @@ async function loadData() {
     const changed = (await dbGet(db, "changed")) || null;
     Store.lastBackupOn = backup && backup.on; Store.changedOn = changed && changed.on;
     const classmates = (await dbGet(db, "classmates")) || [];
-    return { notes, classes: classes || [], profile: profile || newProfile(), progress, backup, changed, classmates };
+    const quiz = (await dbGet(db, "quiz")) || {};
+    return { notes, classes: classes || [], profile: profile || newProfile(), progress, backup, changed, classmates, quiz };
   } catch (err) {
     // Anything goes wrong: keep using localStorage. Nothing is lost.
     console.error("Using localStorage instead of IndexedDB:", err);
@@ -156,7 +158,7 @@ async function loadData() {
     }
     const backup = lsGet("notesVault.backup", null), changed = lsGet("notesVault.changed", null);
     Store.lastBackupOn = backup && backup.on; Store.changedOn = changed && changed.on;
-    return { notes, classes, profile, progress: lsGet(LS_PROGRESS, {}), backup, changed, classmates: lsGet("notesVault.classmates", []) };
+    return { notes, classes, profile, progress: lsGet(LS_PROGRESS, {}), backup, changed, classmates: lsGet("notesVault.classmates", []), quiz: lsGet("notesVault.quiz", {}) };
   }
 }
 

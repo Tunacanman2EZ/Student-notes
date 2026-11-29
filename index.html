@@ -165,6 +165,19 @@
 
     <!-- COMPARE: your notes next to classmates' -->
     <section class="card" id="compare-view" hidden></section>
+
+    <!-- QUIZ: flash cards from your own notes, over the page -->
+    <dialog id="quiz-dialog" aria-labelledby="quiz-title">
+      <div class="quiz-head">
+        <div>
+          <h2 id="quiz-title">Quiz</h2>
+          <div id="quiz-stats" class="muted"></div>
+        </div>
+        <button id="quiz-close" class="ghost small" aria-label="Close the quiz">✕</button>
+      </div>
+      <div id="quiz-body" tabindex="-1"></div>
+      <p class="muted quiz-keys">Keys: Space shows the answer · 1 missed it · 2 knew it · Esc closes</p>
+    </dialog>
     <input id="compare-file" type="file" accept=".json,application/json" multiple hidden>
 
     <!-- SAVED NOTES -->
@@ -205,6 +218,7 @@
   <script src="js/core/compare.js"></script>
   <script src="js/core/ask.js"></script>
   <script src="js/core/related.js"></script>
+  <script src="js/core/quiz.js"></script>
   <script src="js/data/store.js"></script>
   <script src="js/state.js"></script>
   <script src="js/ui/codebox.js"></script>
@@ -222,6 +236,7 @@
   <script src="js/ui/ask.js"></script>
   <script src="js/ui/related.js"></script>
   <script src="js/ui/sticky.js"></script>
+  <script src="js/ui/quiz.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

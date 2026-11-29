@@ -1,0 +1,35 @@
+# Step 2Y: Quiz: flash cards from your own notes
+
+## Why it works
+- **Retrieval practice:** pulling an answer out of memory makes it stick far better than rereading.
+- **Spaced repetition:** each card comes back just before you'd forget it, so time goes where it's needed.
+- **Interleaving:** a round mixes lessons, like a real test does.
+- **Generation:** typing your answer first makes you commit before you see it.
+
+## How to use it
+1. In the sidebar, open a class and click **🧠 Quiz** (the whole class), or on a Week page click **🧠 Quiz** (that week).
+   The button shows how many cards are due.
+2. Read the card. Say or type your answer.
+3. **Show answer** (Space, or Enter in the box).
+4. Be honest: **✗ Missed it** (1) or **✓ Knew it** (2). Missed cards come back at the end of the round.
+5. At the end: your score, and the cards worth another look.
+
+## Where cards come from (never invented)
+Your sticky notes, and the KEY POINTS, CORRECTION, IN PLAIN WORDS and KEY IDEAS parts of refined notes.
+Code boxes and course welcome lessons are skipped. At most 6 cards per lesson.
+- "A → B", "A: B", "A = B" lines: front A, back B.
+- Other lines: fill in the blank. The hidden word is chosen in this order: code
+  (`table_info(user)`), an acronym (JWT), a number (409), a word from the lesson title, then the longest word.
+
+## The schedule (Leitner boxes)
+Knew it: the card moves up a box and comes back in 1, 3, 7, 14, then 30 days.
+Missed it: back to box 1, tomorrow. A round is the due cards first, then up to 10 new ones, 20 at most.
+A card counts as "learned" from box 3 (you knew it 3 times in a row, days apart).
+
+## Safety
+Your boxes are saved in this browser and in your backups. Loading a backup adds its boxes
+(yours win). They are never shared.
+
+## Files
+- `js/core/quiz.js`: cards, the schedule, rounds (tested in `tests/run.js`)
+- `js/ui/quiz.js`: the quiz window and its keys

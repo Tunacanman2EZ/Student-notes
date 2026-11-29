@@ -402,3 +402,26 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .sticky-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: #c9b96a; font-size: 0.8rem; }
 .sticky-foot span { margin-right: auto; }
 .sticky-preview { color: #f0d76b; font-size: 0.85rem; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Quiz: flash cards over the page */
+#quiz-dialog { width: min(680px, 94vw); max-height: 90vh; background: var(--surface); color: var(--text); border: 1px solid var(--border-2); border-radius: var(--radius); padding: calc(var(--gap) * 1.5); }
+#quiz-body:focus { outline: none; }
+#quiz-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.quiz-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--gap); }
+.quiz-head h2 { margin: 0 0 4px; }
+.quiz-where { color: var(--muted); font-size: 0.85rem; margin: var(--gap) 0 8px; }
+.quiz-front { font-size: 1.2rem; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 6px; }
+.quiz-back { font-size: 1.1rem; color: var(--good); white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--gap) 0 6px; }
+.quiz-source { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--border-2); padding-left: 10px; }
+.quiz-verdict { margin-top: 10px; color: var(--muted); }
+.quiz-verdict.good { color: var(--good); }
+#quiz-typed { width: 100%; margin-top: var(--gap); background: var(--input); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; font: inherit; resize: vertical; }
+.quiz-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: var(--gap); }
+.quiz-miss { background: #5a2b2b; }
+.quiz-miss:hover { background: #6e3434; }
+.quiz-knew { background: #2b5a3c; }
+.quiz-knew:hover { background: #346e49; }
+.quiz-keys { font-size: 0.78rem; margin: var(--gap) 0 0; }
+.quiz-due { color: var(--accent); }
+@media (max-width: 640px) { #quiz-dialog { width: 100vw; max-width: 100vw; max-height: 100vh; height: 100vh; margin: 0; border-radius: 0; } }
+.side-quiz { color: #c9a7ff; font-weight: 600; }

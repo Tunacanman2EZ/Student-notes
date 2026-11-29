@@ -51,6 +51,7 @@ function renderSidebar() {
     cmpBtn.append(cl);
     cmpBtn.addEventListener("click", () => openCompare(cls.id));
     box.append(cmpBtn);
+    box.append(quizButton(groups.flatMap(g => g.notes), cls.name));   // flash cards for the whole class
 
     for (const g of groups) {
       const gp = progressOf(g.notes, App.progress);

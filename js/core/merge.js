@@ -46,8 +46,13 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
 
 // The backup file you download: every note, your classes and profile, plus a label saying what made it.
 // version 2 = has classes. Older apps and class files (version 1) still load fine.
-function makeBackup(notes, classes = [], profile = null, progress = null) {
-  return JSON.stringify({ app: "notes-vault", version: 2, savedOn: new Date().toISOString(), profile, classes, progress, notes }, null, 2);
+function makeBackup(notes, classes = [], profile = null, progress = null, quiz = null) {
+  return JSON.stringify({ app: "notes-vault", version: 2, savedOn: new Date().toISOString(), profile, classes, progress, quiz, notes }, null, 2);
+}
+
+// A backup made by this app also carries your quiz boxes.
+function readBackupQuiz(fileText) {
+  try { const p = JSON.parse(fileText); return p && p.quiz && typeof p.quiz === "object" ? p.quiz : {}; } catch { return {}; }
 }
 
 // A backup made by this app also carries your checkmarks.
@@ -73,4 +78,4 @@ if (typeof findOrMakeClass === "undefined" && typeof require !== "undefined") {
   var { findOrMakeClass } = require("./classes.js");
 }
 
-if (typeof module !== "undefined") module.exports = { readNotesFile, mergeNotes, makeBackup, readBackupClasses, readBackupProgress, sortNotes };
+if (typeof module !== "undefined") module.exports = { readNotesFile, mergeNotes, makeBackup, readBackupClasses, readBackupProgress, readBackupQuiz, sortNotes };

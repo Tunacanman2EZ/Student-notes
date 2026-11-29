@@ -12,6 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
+const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
@@ -211,6 +212,53 @@ check("sticky: never goes into a share file", () => {
   const notes = [{ id: "1", classId: "x", className: "X: Y", topic: "Week 1 · Lesson 1", title: "t", text: "lesson words", refined: "lesson words", sticky: "my secret sticky" }];
   const file = buildContribution({ notes, cls: { id: "x", name: "X: Y" }, profile: { displayName: "A" }, pickedIds: ["1"], includeOriginals: true });
   assert.ok(!JSON.stringify(file).includes("my secret sticky"));
+});
+// ---------- quiz ----------
+const quizNote = { id: "q1", className: "X: Auth", title: "Token expiry", sticky: "Log in again before every test run",
+  refined: "IN PLAIN WORDS\nExpiry limits how long a stolen token works. Short sentence.\n\nCODE\n```python\nx = 1\n```\n\nKEY POINTS\n- 401 = who are you?\n- ExpiredSignatureError must be caught before PyJWTError.\n\nCORRECTION\n1. The lifetime was 60 seconds in Production too." };
+check("quiz: cards come from stickies, key points, corrections and plain words, not code", () => {
+  const lines = cardLines(quizNote).map(l => l.section);
+  assert.deepEqual(lines, ["MY STICKY NOTE", "IN PLAIN WORDS", "KEY POINTS", "KEY POINTS", "CORRECTION"]);
+});
+check("quiz: 'A = B' becomes a front and a back", () => {
+  const c = makeCard(quizNote, { text: "401 = who are you?", section: "KEY POINTS" });
+  assert.deepEqual([c.kind, c.front, c.back], ["pair", "401", "who are you?"]);
+});
+check("quiz: other lines hide the key word", () => {
+  const c = makeCard(quizNote, { text: "ExpiredSignatureError must be caught before PyJWTError.", section: "KEY POINTS" });
+  assert.equal(c.kind, "blank");
+  assert.ok(c.front.includes("_____") && c.source.includes(c.back));
+});
+check("quiz: code words win, then acronyms, then numbers", () => {
+  assert.equal(keyWord("check PRAGMA table_info(user) here"), "table_info(user)");
+  assert.equal(keyWord("the JWT carries the user id"), "JWT");
+  assert.equal(keyWord("a duplicate email answers 409 here"), "409");
+});
+check("quiz: a card keeps its id when the note changes elsewhere", () => {
+  const a = makeCards([quizNote]).map(c => c.id);
+  const b = makeCards([{ ...quizNote, refined: quizNote.refined + "\n\nKEY POINTS\n- A brand new point was added." }]).map(c => c.id);
+  assert.ok(a.every(id => b.includes(id)));
+});
+check("quiz: knew it moves up a box, missed goes back to box 1 for tomorrow", () => {
+  const card = { id: "c" };
+  let st = grade({}, card, true, "2026-11-28");
+  assert.deepEqual([st.c.box, st.c.due], [1, "2026-11-29"]);
+  st = grade(st, card, true, "2026-11-29");
+  assert.deepEqual([st.c.box, st.c.due], [2, "2026-12-02"]);
+  st = grade(st, card, false, "2026-12-02");
+  assert.deepEqual([st.c.box, st.c.due], [1, "2026-12-03"]);
+});
+check("quiz: the date math crosses months and years", () => assert.equal(addDays("2026-12-25", 14), "2027-01-08"));
+check("quiz: a round has due cards and new ones, never cards due later", () => {
+  const cards = [{ id: "due" }, { id: "later" }, { id: "new1" }, { id: "new2" }];
+  const st = { due: { box: 1, due: "2026-11-28" }, later: { box: 3, due: "2026-12-05" } };
+  const r = pickRound(cards, st, "2026-11-28", { newCount: 1, random: () => 0.5 }).map(c => c.id).sort();
+  assert.deepEqual(r, ["due", "new1"]);
+  assert.deepEqual(quizCounts(cards, st, "2026-11-28"), { total: 4, due: 1, fresh: 2, learned: 1 });
+});
+check("quiz: a typed answer matches when it has the key words", () => {
+  assert.ok(typedMatches("it's a 401 Unauthorized", "401"));
+  assert.ok(!typedMatches("403", "401"));
 });
 check("snippet shows the text around the match", () => assert.ok(makeSnippet("a ".repeat(200) + "TARGET word", ["target"]).includes("TARGET word")));
 check("search never changes notes", () => {

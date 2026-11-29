@@ -26,12 +26,15 @@ function setUpBackup() {
       // ...and its checkmarks (yours win if both have one); only for notes that are really here
       const ids = new Set(App.notes.map(n => n.id));
       for (const [id, on] of Object.entries(readBackupProgress(fileText))) if (ids.has(id) && !App.progress[id]) App.progress[id] = on;
-      if (!(await saveData({ notes: App.notes, classes: App.classes, progress: App.progress }))) {
+      // ...and its quiz boxes (yours win if both have one)
+      const quiz = { ...readBackupQuiz(fileText), ...App.quiz };
+      if (!(await saveData({ notes: App.notes, classes: App.classes, progress: App.progress, quiz }))) {
         App.notes = before.notes; App.classes = before.classes; App.progress = before.progress;   // put things back, so the screen matches what's really saved
         showMessage(msg, "Could not save the loaded notes. Nothing changed.", "bad");
         e.target.value = "";
         return;
       }
+      App.quiz = quiz;
       App.render();
       showMessage(msg, `Loaded: ${added} new, ${updated} updated, ${same} already here.`, "ok");
     } catch (err) {
@@ -51,7 +54,7 @@ function showStorageInfo() {
 
 // Download every note, class, profile and checkmark to one file, and remember that you did.
 async function downloadBackup() {
-  const blob = new Blob([makeBackup(App.notes, App.classes, App.profile, App.progress)], { type: "application/json" });
+  const blob = new Blob([makeBackup(App.notes, App.classes, App.profile, App.progress, App.quiz)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `notes-vault-backup-${today()}-${App.notes.length}-notes.json`;

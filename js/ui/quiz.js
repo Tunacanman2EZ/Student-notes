@@ -1,0 +1,172 @@
+// Notes Vault: SCREEN LAYER, the quiz (flash cards from your own notes)
+// Opens over the page. One card at a time:
+//   1. Read the front. Try to answer: say it, or type it in the box (typing makes you commit).
+//   2. "Show answer" (Space). Be honest with yourself.
+//   3. "Missed it" (1) or "Knew it" (2). Missed cards come back at the end of this round.
+// Your boxes and due dates are saved in this browser and in your backups, never shared.
+
+const Quiz = { cards: [], round: [], i: 0, shown: false, title: "", right: 0, missed: [], retry: new Set() };
+
+function quizToday() { return localDay(); }   // localDay is in sticky.js: your own clock, not UTC
+
+// Start a round for a set of notes (a whole class, or one week).
+function openQuiz(notes, title) {
+  Quiz.notes = notes;
+  Quiz.cards = makeCards(notes);
+  Quiz.title = title;
+  Quiz.round = pickRound(Quiz.cards, App.quiz, quizToday());
+  Quiz.i = 0; Quiz.shown = false; Quiz.right = 0; Quiz.missed = []; Quiz.retry = new Set();
+  const dlg = $("quiz-dialog");
+  if (!dlg.open) dlg.showModal();
+  drawQuiz();
+}
+
+function noteById(id) { return App.notes.find(n => n.id === id); }
+
+function drawQuiz() {
+  const body = $("quiz-body");
+  body.innerHTML = "";
+  $("quiz-title").textContent = Quiz.title;
+  const counts = quizCounts(Quiz.cards, App.quiz, quizToday());
+  $("quiz-stats").textContent = `${counts.learned} of ${counts.total} cards learned · ${counts.due} due · ${counts.fresh} new`;
+
+  if (!Quiz.cards.length) {
+    body.append(para("No cards yet. Cards come from the KEY POINTS, CORRECTION and IN PLAIN WORDS parts of refined notes, and from your sticky notes."));
+    return;
+  }
+  if (Quiz.i >= Quiz.round.length) { drawDone(body, counts); return; }
+
+  const card = Quiz.round[Quiz.i];
+  const note = noteById(card.noteId);
+  const where = document.createElement("div");
+  where.className = "quiz-where";
+  where.textContent = `Card ${Quiz.i + 1} of ${Quiz.round.length}` + (note ? `  ·  ${note.className.split(":")[0]} › ${note.title || note.topic}` : "");
+  const front = document.createElement("div");
+  front.className = "quiz-front";
+  front.textContent = card.kind === "pair" ? `${card.front} → ?` : card.front;
+  const hint = document.createElement("div");
+  hint.className = "muted";
+  hint.textContent = card.kind === "pair" ? "What goes with this?" : "Fill in the blank.";
+  if (/^CORRECTION/.test(card.section)) hint.textContent += " (from a correction: the lesson got this wrong at first)";
+  if (card.section === "MY STICKY NOTE") hint.textContent += " (from your sticky note)";
+  body.append(where, front, hint);
+
+  const typed = document.createElement("textarea");
+  typed.id = "quiz-typed";
+  typed.rows = 2;
+  typed.placeholder = "Type your answer (optional), then press Show answer";
+  body.append(typed);
+
+  const buttons = document.createElement("div");
+  buttons.className = "quiz-buttons";
+  if (!Quiz.shown) {
+    const show = button("Show answer", "", () => { Quiz.shown = true; Quiz.typed = typed.value; drawQuiz(); });
+    show.title = "Space";
+    buttons.append(show);
+    body.append(buttons);
+    typed.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); show.click(); } });
+    $("quiz-body").focus();   // so Space shows the answer; click the box to type instead
+    return;
+  }
+  typed.value = Quiz.typed || "";
+  typed.disabled = true;
+  const back = document.createElement("div");
+  back.className = "quiz-back";
+  back.textContent = card.back;
+  const full = document.createElement("div");
+  full.className = "quiz-source";
+  full.textContent = card.source;
+  body.append(back);
+  if (card.kind === "blank" || card.back !== card.source) body.append(full);
+  if ((Quiz.typed || "").trim()) {
+    const verdict = document.createElement("div");
+    const match = typedMatches(Quiz.typed, card.back);
+    verdict.className = "quiz-verdict " + (match ? "good" : "");
+    verdict.textContent = match ? "Your answer has the key words. Did you mean the same thing?" : "Compare your answer with the card. Close enough is fine; be honest.";
+    body.append(verdict);
+  }
+  buttons.append(
+    button("✗ Missed it", "quiz-miss", () => answer(false)),
+    button("✓ Knew it", "quiz-knew", () => answer(true)));
+  if (note) {
+    const open = button("Open the note", "ghost", () => { $("quiz-dialog").close(); openNoteAnywhere(note); });
+    buttons.append(open);
+  }
+  body.append(buttons);
+  $("quiz-body").focus();   // not on a button, so Space can't press "Knew it" by accident
+}
+
+async function answer(knewIt) {
+  const card = Quiz.round[Quiz.i];
+  const before = App.quiz;
+  // A card missed earlier this round only moves on once you know it; it isn't graded twice.
+  if (!Quiz.retry.has(card.id)) App.quiz = grade(App.quiz, card, knewIt, quizToday());
+  if (!(await saveData({ quiz: App.quiz }))) { App.quiz = before; alert("Could not save your answer."); return; }
+  if (knewIt) { if (!Quiz.retry.has(card.id)) Quiz.right++; }
+  else {
+    if (!Quiz.retry.has(card.id)) Quiz.missed.push(card);
+    Quiz.retry.add(card.id);
+    Quiz.round.push(card);   // seen again at the end of this round
+  }
+  Quiz.i++; Quiz.shown = false; Quiz.typed = "";
+  drawQuiz();
+}
+
+function drawDone(body, counts) {
+  const graded = Quiz.right + Quiz.missed.length;
+  if (!graded) {
+    body.append(para(counts.due || counts.fresh ? "Nothing in this round." : "All caught up! Nothing is due here today. Come back tomorrow, or study another class."));
+  } else {
+    const h = document.createElement("div");
+    h.className = "quiz-front";
+    h.textContent = `${Quiz.right} of ${graded} known the first time`;
+    body.append(h);
+    if (Quiz.missed.length) {
+      body.append(para("Worth another look (they come back tomorrow):"));
+      const list = document.createElement("ul");
+      for (const c of Quiz.missed) { const li = document.createElement("li"); li.textContent = c.source; list.append(li); }
+      body.append(list);
+    }
+  }
+  const buttons = document.createElement("div");
+  buttons.className = "quiz-buttons";
+  if (counts.due || counts.fresh) buttons.append(button("Next round", "", () => openQuiz(Quiz.notes, Quiz.title)));
+  buttons.append(button("Close", "ghost", () => $("quiz-dialog").close()));
+  body.append(buttons);
+}
+
+function para(text) { const p = document.createElement("p"); p.textContent = text; return p; }
+function button(text, cls, onClick) {
+  const b = document.createElement("button");
+  b.className = (cls ? cls + " " : "") + "small";
+  b.textContent = text;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+// A quiz button for a class (sidebar) or a week (Week page).
+function quizButton(notes, title, cls = "side-week side-quiz") {
+  const b = document.createElement("button");
+  b.className = cls;
+  const label = document.createElement("span");
+  label.textContent = "🧠 Quiz";
+  b.append(label);
+  const due = quizCounts(makeCards(notes), App.quiz, quizToday()).due;
+  if (due) { const c = document.createElement("span"); c.className = "side-count quiz-due"; c.textContent = `${due} due`; b.append(c); }
+  b.addEventListener("click", () => openQuiz(notes, title));
+  return b;
+}
+
+function setUpQuiz() {
+  const dlg = $("quiz-dialog");
+  $("quiz-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("close", () => App.render());   // update the "due" counts
+  document.addEventListener("keydown", e => {   // on the page, because redrawing a card moves the focus
+    if (!dlg.open) return;
+    if (e.target.tagName === "TEXTAREA" && !e.target.disabled) return;   // typing an answer
+    const buttons = [...dlg.querySelectorAll(".quiz-buttons button")];
+    if (e.key === " " && !/^(BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); const s = buttons.find(b => b.textContent === "Show answer"); if (s) s.click(); }
+    if (e.key === "1") { const b = dlg.querySelector(".quiz-miss"); if (b) b.click(); }
+    if (e.key === "2") { const b = dlg.querySelector(".quiz-knew"); if (b) b.click(); }
+  });
+}
