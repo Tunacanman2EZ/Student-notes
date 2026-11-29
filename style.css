@@ -503,3 +503,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 1px solid var(--border-2)
 #preview-list .warn.bad { color: var(--bad); }
 .add-what[hidden] { display: none; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* quiz: pick all cards, struggle cards, or the ones you keep missing */
+.quiz-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.quiz-picker[hidden] { display: none; }
