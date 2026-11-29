@@ -12,7 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
-const { deckCards, drillRound, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
+const { cardInstruction, ANSWER_PROMPTS, deckCards, drillRound, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
 const { refinePrompt, checkRefined, splitAnswer, chunkNotes, pasteWarnings, aiImportPrompt, parseAiImport } = require("../js/core/refine.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
@@ -641,6 +641,34 @@ require("./library.test.js")(check);
     assert.equal(stampVersion(t, "n"), '<script src="https://x.com/a.js"></script><script src="js/b.js?v=old"></script><link rel="stylesheet" href="style.css?v=n">');
   });
 }
+
+// ---- answer types: the line under a question says what form the answer takes ----
+check("a checked card keeps its answer type", () => {
+  const n = { id: "a1", className: "BE106: Backend project", topic: "x · Lesson 1", title: "T", text: "t", refined: "",
+    struggles: [
+      { id: "s1", type: "struggle", front: "Write the command that renames the branch.", back: "`git branch -M main`", answer: "code" },
+      { id: "c1", type: "core", front: "Which status means conflict?", back: "409", answer: "short" },
+      { id: "c2", type: "core", front: "Why hash passwords?", back: "So a leak can't log anyone in" },
+      { id: "c3", type: "core", front: "Odd type?", back: "x", answer: "poem" }] };
+  const cards = makeCards([n]);
+  const by = id => cards.find(c => c.id === `a1#str-${id}`);
+  assert.equal(by("s1").answer, "code");
+  assert.equal(by("c1").answer, "short");
+  assert.equal(by("c2").answer, "");     // no type: the old wording
+  assert.equal(by("c3").answer, "");     // unknown types are ignored
+});
+check("the instruction names the source, then the answer form", () => {
+  assert.equal(cardInstruction({ kind: "pair", front: "Write it.", struggle: true, answer: "code" }), "Common mistake · Write the command or code.");
+  assert.equal(cardInstruction({ kind: "pair", front: "Which?", core: true, answer: "short" }), "Key idea · Give a short answer.");
+  assert.equal(cardInstruction({ kind: "pair", front: "Why?", core: true, answer: "words" }), "Key idea · Explain in a sentence or two.");
+  assert.equal(cardInstruction({ kind: "pair", front: "What is it?" }), "Answer the question.");
+  assert.equal(cardInstruction({ kind: "pair", front: "venv" }), "What goes with this?");
+  assert.equal(cardInstruction({ kind: "pair", front: "Q?", section: "CORRECTION" }), "Correction from the lesson · Answer the question.");
+  assert.equal(cardInstruction({ kind: "pair", front: "Q?", section: "MY STICKY NOTE" }), "From your sticky note · Answer the question.");
+  assert.equal(cardInstruction({ kind: "pair", front: "Q?", struggle: true, answer: "short" }, 3), "Common mistake · Give a short answer. · missed 3 times");
+  assert.equal(cardInstruction({ kind: "blank", front: "The ____ runs first." }), "Fill in the blank.");
+  assert.ok(!Object.values(ANSWER_PROMPTS).some(p => /struggle/i.test(p)));
+});
 
 // ---------- result ----------
 console.log(`${passed} passed, ${failed.length} failed`);

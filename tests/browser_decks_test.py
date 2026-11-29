@@ -16,8 +16,8 @@ with sync_playwright() as p:
     # give two lessons 3 struggle cards between them, then save
     pg.evaluate("""async () => {
       const ns = App.notes.filter(n => n.className.startsWith("DEMO101")).slice(0, 2);
-      ns[0].struggles = [{ id: "s1", type: "struggle", front: "Which status for a duplicate email?", back: "409" },
-                         { id: "s2", type: "struggle", front: "PUT or PATCH for one field?", back: "PATCH" }];
+      ns[0].struggles = [{ id: "s1", type: "struggle", front: "Which status for a duplicate email?", back: "409", answer: "short" },
+                         { id: "s2", type: "struggle", front: "Write the method that changes one field.", back: "PATCH", answer: "code" }];
       ns[1].struggles = [{ id: "s1", type: "struggle", front: "Does /health prove the database works?", back: "No" }];
       await saveData({ notes: App.notes }); }""")
     pg.reload(); pg.wait_for_timeout(700)
@@ -29,6 +29,14 @@ with sync_playwright() as p:
     pg.click('#quiz-picker button:has-text("Struggle")'); pg.wait_for_timeout(150)
     ok("the round is only struggle cards", pg.evaluate("Quiz.round.length === 3 && Quiz.round.every(c => c.struggle)"))
     ok("it says you can practice any time", pg.inner_text('#quiz-stats').startswith("Practice any time"))
+    lines = []
+    for _ in range(3):
+        lines.append(pg.inner_text('#quiz-body .muted') if pg.locator('#quiz-body .muted').count() else pg.evaluate("document.querySelector('.quiz-question').nextElementSibling.textContent"))
+        pg.click('button:has-text("Show answer")'); pg.wait_for_timeout(60); pg.click('button:has-text("Knew it")'); pg.wait_for_timeout(60)
+    ok("each card says what form the answer takes", "Common mistake · Write the command or code." in lines and "Common mistake · Give a short answer." in lines, lines)
+    ok("a card with no answer type keeps the plain wording", "Common mistake · Answer the question." in lines, lines)
+    ok("the old informal label is gone", not any("real struggle" in l for l in lines), lines)
+    pg.click('button:has-text("Another round")'); pg.wait_for_timeout(150)
     pg.click('#mode-flip'); pg.wait_for_timeout(100)
     ok("Flip cards use the same deck", "Card 1 of 3" in pg.inner_text('.quiz-where') and "your card" not in pg.inner_text('.quiz-where'))
     pg.click('#mode-quiz'); pg.wait_for_timeout(100)
