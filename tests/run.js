@@ -12,7 +12,7 @@ const { readNotesFile, mergeNotes, makeBackup, sortNotes } = require("../js/core
 const { parseQuery, makeSnippet, searchNotes } = require("../js/core/search.js");
 const { looksLikeQuestion, passagesOf, answerFrom, addScoreboardQuestion } = require("../js/core/ask.js");
 const { relatedNotes } = require("../js/core/related.js");
-const { cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
+const { deckCards, drillRound, cardLines, makeCard, makeCards, keyWord, grade, pickRound, quizCounts, addDays, typedMatches, hintFor, practiceLevel, practiceText, solutionCode, fillNextLine } = require("../js/core/quiz.js");
 const { buildContribution } = require("../js/core/share.js");
 const { refinePrompt, checkRefined, splitAnswer } = require("../js/core/refine.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
@@ -28,6 +28,24 @@ function check(name, fn) {
 
 // A fixed "today" (Nov 26, 2026), so date guesses are the same every run.
 const NOW = new Date(2026, 10, 26);
+
+// ---------- choosing a deck: struggle cards, or the ones you keep missing ----------
+{
+  const cs = [1, 2, 3, 4, 5].map(i => ({ id: "c" + i, struggle: i <= 3 }));
+  const st = { c1: { box: 4, due: "2026-12-30" }, c2: { box: 1, due: "2026-11-01", misses: 2 }, c5: { box: 0, due: "2026-11-01", misses: 3 } };
+  check("deck: struggle cards only", () => assert.deepEqual(deckCards(cs, st, "struggle").map(c => c.id), ["c1", "c2", "c3"]));
+  check("deck: the ones you keep missing", () => assert.deepEqual(deckCards(cs, st, "weak").map(c => c.id), ["c2", "c5"]));
+  check("deck: all", () => assert.equal(deckCards(cs, st, "all").length, 5));
+  check("drill: uses cards that aren't due yet too", () => {
+    const r = drillRound(deckCards(cs, st, "struggle"), st, "2026-11-26", { random: () => 0.99 });
+    assert.deepEqual(r.map(c => c.id).sort(), ["c1", "c2", "c3"]);
+  });
+  check("drill: due first, then new, then the rest", () => {
+    const r = drillRound(cs.slice(0, 3), st, "2026-11-26", { size: 2, random: () => 0.99 });
+    assert.deepEqual(r.map(c => c.id).sort(), ["c2", "c3"]);
+  });
+  check("drill: bad cards stay out", () => assert.equal(drillRound(cs, { c1: { bad: true } }, "2026-11-26").length, 4));
+}
 
 // ---------- make it nice (refine helper) ----------
 {

@@ -1,0 +1,51 @@
+# Notes Vault: picking a deck in the quiz (all, struggle cards, ones you keep missing), in a real browser.
+#   python tests/browser_decks_test.py      (needs Python + Playwright)
+from playwright.sync_api import sync_playwright
+import glob, pathlib
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+URL = (ROOT / 'index.html').as_uri()
+FILES = sorted(glob.glob(str(ROOT / 'examples' / '*.json')))
+results = []
+def ok(name, cond, detail=""):
+    results.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1100, "height": 900})
+    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL); pg.wait_for_timeout(400)
+    for f in FILES: pg.set_input_files('#import-file', f); pg.wait_for_timeout(250)
+    # give two lessons 3 struggle cards between them, then save
+    pg.evaluate("""async () => {
+      const ns = App.notes.filter(n => n.className.startsWith("DEMO101")).slice(0, 2);
+      ns[0].struggles = [{ id: "s1", type: "struggle", front: "Which status for a duplicate email?", back: "409" },
+                         { id: "s2", type: "struggle", front: "PUT or PATCH for one field?", back: "PATCH" }];
+      ns[1].struggles = [{ id: "s1", type: "struggle", front: "Does /health prove the database works?", back: "No" }];
+      await saveData({ notes: App.notes }); }""")
+    pg.reload(); pg.wait_for_timeout(700)
+    demo = "() => openQuiz(App.notes.filter(n => n.className.startsWith('DEMO101')), 'DEMO101')"
+    pg.evaluate(demo); pg.wait_for_timeout(200)
+    btns = pg.locator('#quiz-picker button').all_inner_texts()
+    ok("the picker offers All and Struggle cards", len(btns) == 2 and btns[1] == "⚡ Struggle cards (3)", btns)
+    ok("All is picked at first", pg.locator('#quiz-picker button[aria-pressed=true]').inner_text().startswith("All cards"))
+    pg.click('#quiz-picker button:has-text("Struggle")'); pg.wait_for_timeout(150)
+    ok("the round is only struggle cards", pg.evaluate("Quiz.round.length === 3 && Quiz.round.every(c => c.struggle)"))
+    ok("it says you can practice any time", pg.inner_text('#quiz-stats').startswith("Practice any time"))
+    pg.click('#mode-flip'); pg.wait_for_timeout(100)
+    ok("Flip cards use the same deck", "Card 1 of 3" in pg.inner_text('.quiz-where') and "your card" not in pg.inner_text('.quiz-where'))
+    pg.click('#mode-quiz'); pg.wait_for_timeout(100)
+    for _ in range(3):
+        pg.click('button:has-text("Show answer")'); pg.wait_for_timeout(60); pg.click('button:has-text("Knew it")'); pg.wait_for_timeout(60)
+    ok("after the round you can go again", pg.locator('button:has-text("Another round")').is_visible())
+    pg.keyboard.press("Escape"); pg.reload(); pg.wait_for_timeout(600)
+    pg.evaluate(demo); pg.wait_for_timeout(150)
+    ok("the pick is remembered", pg.evaluate("Quiz.deck") == "struggle")
+    pg.evaluate("() => { const c = Quiz.all.find(x => !x.struggle); App.quiz[c.id] = { box: 0, due: '2000-01-01', misses: 2 }; openQuiz(Quiz.notes, 'DEMO101'); }")
+    pg.wait_for_timeout(150)
+    pg.click('#quiz-picker button:has-text("keep missing")'); pg.wait_for_timeout(150)
+    ok("'Ones I keep missing' has the missed card", pg.evaluate("Quiz.round.length") == 1)
+    pg.click('#quiz-picker button:has-text("All cards")'); pg.wait_for_timeout(150)
+    ok("All brings the normal round back", pg.evaluate("Quiz.deck") == "all" and not pg.inner_text('#quiz-stats').startswith("Practice"))
+    pg.evaluate("() => openQuiz(App.notes.filter(n => n.className.startsWith('Study')), 'Study')"); pg.wait_for_timeout(150)
+    ok("a class with nothing to pick hides the picker", not pg.locator('#quiz-picker').is_visible())
+    ok("no page errors", not errs, errs[:2])
+    b.close()
+print(f"\n{sum(results)} of {len(results)} passed")
