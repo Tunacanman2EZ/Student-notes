@@ -97,4 +97,15 @@ module.exports = function libraryTests(check) {
   });
   check("add: library notes you added before still get updated", () =>
     assert.equal(libraryNotesToAdd(added, [{ ...added[0] }]).length, 2));
+  check("add: a newer share updates the lesson in place, keeping your sticky note", () => {
+    const { mergeNotes } = require("../js/core/merge.js");
+    const older = libraryClassToNotes(buildLibrary([{ name: "alex", file: alex }]).classes.demo101, "2026-01-10T00:00:00Z");
+    const app = older.map(n => ({ ...n }));
+    app[0].sticky = "ask about this in class";
+    const r = mergeNotes(app, libraryNotesToAdd(added, app));
+    assert.equal(r.added, 1);                                                    // only the lesson Alex never shared
+    assert.equal(app.filter(n => n.topic === "Week 1 · Lesson 1").length, 1);    // no second copy of Lesson 1
+    assert.ok(app[0].refined.includes("game backend"));                          // updated to Sam's newer version
+    assert.equal(app[0].sticky, "ask about this in class");
+  });
 };

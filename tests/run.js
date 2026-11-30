@@ -697,6 +697,32 @@ check("Recording mode leaves sticky notes out of cards, search and answers", () 
   assert.ok(!answerFrom(res, 3, 2, { noSticky: true }).some(l => /zebra/.test(l.text || "")));
 });
 
+// ---- Library lessons update in place (no second copy), keeping your sticky note ----
+check("a newer Library version updates the lesson you already added", () => {
+  const from = (on) => ({ id: "c1", displayName: "Front-pay", sharedOn: on });
+  const mine = [{ id: "lib-be106-unit-3-lesson-4", className: "BE106: Backend project", topic: "Unit 3 · Lesson 4", title: "Read by ID",
+    text: "Old shared notes", refined: "Old shared notes", fromLibrary: from("2026-11-27"), sticky: "my reminder", stickyOn: "2026-11-28" }];
+  const newer = [{ id: "lib-be106-unit-3-lesson-4", className: "BE106: Backend project", topic: "Unit 3 · Lesson 4", title: "Read by ID and 404s",
+    text: "New shared notes", refined: "New shared notes", fromLibrary: from("2026-11-29") }];
+  const r = mergeNotes(mine, newer);
+  assert.deepEqual(r, { added: 0, updated: 1, same: 0 });
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].refined, "New shared notes");
+  assert.equal(mine[0].text, "New shared notes");
+  assert.equal(mine[0].title, "Read by ID and 404s");
+  assert.equal(mine[0].sticky, "my reminder");          // your sticky stays
+  assert.equal(mine[0].id, "lib-be106-unit-3-lesson-4"); // same id: checkmarks and quiz progress stay
+  assert.equal(mine[0].fromLibrary.sharedOn, "2026-11-29");
+  assert.deepEqual(mergeNotes(mine, newer), { added: 0, updated: 0, same: 1 });   // adding again changes nothing
+});
+check("your own notes are never replaced by a Library lesson with the same topic", () => {
+  const mine = [{ id: "n1", className: "BE106: Backend project", topic: "Unit 3 · Lesson 4", text: "My own words", refined: "" }];
+  const lib = [{ id: "lib-be106-unit-3-lesson-4", className: "BE106: Backend project", topic: "Unit 3 · Lesson 4",
+    text: "Shared notes", refined: "Shared notes", fromLibrary: { id: "c1", displayName: "x", sharedOn: "2026-11-29" } }];
+  mergeNotes(mine, lib);
+  assert.equal(mine[0].text, "My own words");
+});
+
 // ---------- result ----------
 console.log(`${passed} passed, ${failed.length} failed`);
 if (failed.length) { console.log("\nFAILED:\n  " + failed.join("\n  ")); process.exit(1); }
