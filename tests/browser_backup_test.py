@@ -9,6 +9,9 @@ ALL = [n for f in FILES for n in json.load(open(f))['notes']]
 PUT = """([k, v]) => new Promise(r => { const q = indexedDB.open('notesVault'); q.onsuccess = () => {
   const tx = q.result.transaction('data', 'readwrite'); tx.objectStore('data').put(v, k); tx.oncomplete = () => { q.result.close(); r(1); }; }; })"""
 results = []
+# WebKit reports its own refusal to fetch library/index.json from a file:// page as a page error,
+# even though the app catches it (on the real https site the fetch works). Not an app error.
+IGNORED = lambda m: "access control checks" in m and "library/" in m
 BROWSER = os.environ.get("NV_BROWSER", "chromium")   # chromium, firefox or webkit (the engine Safari uses)
 def ok(name, cond, detail=""):
     results.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
@@ -17,7 +20,7 @@ with sync_playwright() as p:
     b = getattr(p, BROWSER).launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1366, "height": 900})
     ctx.add_init_script("delete window.showSaveFilePicker")   # like Firefox and Safari: backups download
     pg = ctx.new_page()
-    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    errs = []; pg.on('pageerror', lambda e: None if IGNORED(str(e)) else errs.append(str(e)))
     pg.goto(URL); settle(pg)
     ok("no notes yet: no reminder", not pg.locator('#backup-banner').is_visible() and not pg.locator('#backup-dot').is_visible())
     for f in FILES: pg.set_input_files('#import-file', f); pg.wait_for_timeout(200)

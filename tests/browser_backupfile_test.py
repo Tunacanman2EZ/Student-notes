@@ -9,6 +9,9 @@ URL = (ROOT / 'index.html').as_uri()
 FILES = sorted(glob.glob(str(ROOT / 'examples' / '*.json')))
 ALL = [n for f in FILES for n in json.load(open(f))['notes']]
 results = []
+# WebKit reports its own refusal to fetch library/index.json from a file:// page as a page error,
+# even though the app catches it (on the real https site the fetch works). Not an app error.
+IGNORED = lambda m: "access control checks" in m and "library/" in m
 BROWSER = os.environ.get("NV_BROWSER", "chromium")   # chromium, firefox or webkit (the engine Safari uses)
 def ok(name, cond, detail=""):
     results.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
@@ -30,7 +33,7 @@ NEW_CLASS = {"app": "notes-vault", "version": 1, "notes": [
      "text": f"Lesson {i} notes about topic number {i}.", "date": "2026-11-20"} for i in range(1, 13)]}
 with sync_playwright() as p:
     b = getattr(p, BROWSER).launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1200, "height": 900}); pg = ctx.new_page()
-    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    errs = []; pg.on('pageerror', lambda e: None if IGNORED(str(e)) else errs.append(str(e)))
     downloads = []; pg.on('download', lambda d: downloads.append(d))
     pg.goto(URL); settle(pg)
     for f in FILES: pg.set_input_files('#import-file', f); pg.wait_for_timeout(200)
