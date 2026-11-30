@@ -13,10 +13,13 @@ function hasWord(low, stems, w) {
 }
 
 // Does the search look like a question? 3+ words, and a "?" or a question word first.
+// Also counts a question word later on ("my page has no styling, what do i check").
 const QUESTION_START = /^(how|why|what|when|where|which|who|can|does|do|is|are|should|could|would|will)\b/;
+const QUESTION_WORD = /\b(how|why|what|when|where|which)\b/;
 function looksLikeQuestion(query) {
   const q = (query || "").trim().toLowerCase();
-  return q.split(/\s+/).length >= 3 && (q.endsWith("?") || QUESTION_START.test(q));
+  const n = q.split(/\s+/).length;
+  return n >= 3 && (q.endsWith("?") || QUESTION_START.test(q) || (n >= 4 && QUESTION_WORD.test(q)));
 }
 
 // A note's text cut into passages: a paragraph, one list line, or one code box.
@@ -47,7 +50,14 @@ function passagesOf(text) {
   return out;
 }
 
-const SECTION_BOOST = { "MY STICKY NOTE": 1.6, CORRECTION: 1.5, CORRECTIONS: 1.5, "KEY POINTS": 1.3, "IN PLAIN WORDS": 1.2 };
+const SECTION_BOOST = { "MY STICKY NOTE": 1.6, "FLASH CARD": 1.5, CORRECTION: 1.5, CORRECTIONS: 1.5, "KEY POINTS": 1.3, "IN PLAIN WORDS": 1.2 };
+
+// A note's checked flash cards as answer passages: the question, then its answer.
+// They were checked line by line, so they rank like a correction.
+function cardPassages(note) {
+  return [...(note.struggles || []), ...(note.cards || [])].filter(c => c && c.front && c.back)
+    .map(c => ({ text: `${c.front}\n→ ${c.back}`, match: `${c.front}\n${c.back}\n${c.why || ""}`, section: "FLASH CARD" }));
+}
 const MAX_PASSAGE = 600;   // longer passages are cut, with "…"
 
 // results: what searchNotes found (each has .note and .terms, the words really found).
@@ -59,9 +69,9 @@ function answerFrom(results, count = 3, perNote = 2, opts = {}) {
     const words = (r.terms || []).filter(Boolean);
     if (!words.length) return;
     const own = r.note.sticky && !opts.noSticky ? [{ text: r.note.sticky, section: "MY STICKY NOTE" }] : [];   // your own words come first
-    const scored = own.concat(passagesOf(r.note.refined || r.note.text))
+    const scored = own.concat(cardPassages(r.note), passagesOf(r.note.refined || r.note.text))
       .map(p => {
-        const low = askNormalize(p.text);
+        const low = askNormalize(p.match || p.text);
         const stems = new Set((low.match(/[a-z0-9_]+/g) || []).map(askSearch.stem));
         const hits = words.filter(w => hasWord(low, stems, w)).length;
         if (!hits || hits < Math.min(2, words.length)) return null;   // one word alone isn't an answer
