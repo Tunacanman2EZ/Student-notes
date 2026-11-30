@@ -1,7 +1,7 @@
 # Notes Vault step 2Y: the quiz (flash cards), in a real browser.
 #   python tests/browser_quiz_test.py      (needs Python + Playwright)
 from playwright.sync_api import sync_playwright
-import glob, pathlib
+import glob, gzip, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = (ROOT / 'index.html').as_uri()
 FILES = sorted(glob.glob(str(ROOT / 'examples' / '*.json')))
@@ -11,6 +11,7 @@ def ok(name, cond, detail=""):
 def wait(pg, ms=350): pg.wait_for_timeout(ms)
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1100, "height": 900})
+    pg.add_init_script("delete window.showSaveFilePicker")   # backups download in this test
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL); wait(pg)
     for f in FILES: pg.set_input_files('#import-file', f); wait(pg, 250)
@@ -52,7 +53,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); wait(pg)
     ok("Esc closes it", not dlg.is_visible())
     with pg.expect_download() as d: pg.click('#banner-backup')
-    ok("backups carry your quiz boxes", '"quiz": {' in open(d.value.path()).read())
+    ok("backups carry your quiz boxes", '"quiz": {' in gzip.open(d.value.path()).read().decode())
     ok("no page errors", not errs, errs[:2])
     b.close()
 print(f"\n{sum(results)} of {len(results)} passed")

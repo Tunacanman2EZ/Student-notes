@@ -1,7 +1,7 @@
 # Notes Vault: profile & classes (data version 2), in a real browser.
 #   python tests/browser_classes_test.py      (needs Python + Playwright)
 from playwright.sync_api import sync_playwright
-import glob, json, pathlib, tempfile
+import glob, gzip, json, pathlib, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = (ROOT / 'index.html').as_uri()
 FILES = sorted(glob.glob(str(ROOT / 'examples' / '*.json')))
@@ -14,7 +14,9 @@ def ok(name, cond, detail=""):
     results.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
 def settle(pg, ms=500): pg.wait_for_timeout(ms)
 with sync_playwright() as p:
-    b = p.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1100, "height": 900}); pg = ctx.new_page()
+    b = p.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1100, "height": 900})
+    ctx.add_init_script("delete window.showSaveFilePicker")   # backups download in this test
+    pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     # Make the browser look like yours after step 2B: notes in the database, data version 1, no classes.
     pg.goto(URL); settle(pg)
@@ -71,7 +73,7 @@ with sync_playwright() as p:
     pg.click('[data-panel=backup-panel]')
     with pg.expect_download() as d: pg.click('#export-btn')
     path = pathlib.Path(tempfile.gettempdir()) / 'nv-backup-v2.json'; d.value.save_as(path)
-    bk = json.load(open(path))
+    bk = json.load(gzip.open(path))
     ok("backup holds classes and profile", bk['version'] == 2 and len(bk['classes']) == len(classes) + 1 and bk['profile']['displayName'] == 'Alex')
     ok("no page errors", not errs, errs)
     ctx2 = b.new_context(); pg2 = ctx2.new_page(); pg2.goto(URL); settle(pg2)

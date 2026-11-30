@@ -1,0 +1,34 @@
+# Runs the backup tests in three real browser engines on every app pull request:
+#   chromium (Chrome, Edge), firefox, and webkit (the engine Safari uses).
+# Backups work differently per browser (Chrome/Edge update one file, the others download),
+# so these prove both paths, compression and restoring work everywhere, not just in Chrome.
+name: Browser tests
+on:
+  pull_request:
+    paths: ["js/**", "index.html", "style.css", "tests/**", ".github/workflows/browser-tests.yml"]
+permissions:
+  contents: read
+jobs:
+  backups:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright and the ${{ matrix.browser }} engine
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Backup reminders, download and restore
+        env:
+          NV_BROWSER: ${{ matrix.browser }}
+        run: python tests/browser_backup_test.py
+      - name: One updating file, compression, cancel and the change counts
+        env:
+          NV_BROWSER: ${{ matrix.browser }}
+        run: python tests/browser_backupfile_test.py
