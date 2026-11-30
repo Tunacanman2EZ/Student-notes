@@ -25,9 +25,16 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
       const cls = findOrMakeClass(classes, raw.className, program);
       n = { ...raw, classId: cls.id, className: cls.name };
     }
-    const match = existing.find(x => (classes ? x.classId === n.classId : x.className === n.className) && x.topic === n.topic && x.text === n.text);
+    // A lesson from the Library keeps its id ("lib-..."), so a newer version updates it in place
+    // instead of arriving as a second copy. Your sticky note, checkmark and quiz progress stay with it.
+    const libMatch = n.fromLibrary && n.id ? existing.find(x => x.fromLibrary && x.id === n.id) : null;
+    const match = libMatch || existing.find(x => (classes ? x.classId === n.classId : x.className === n.className) && x.topic === n.topic && x.text === n.text);
     if (match) {
       let changed = false;
+      if (libMatch) {   // the Library's words, not yours: the newer shared version replaces them
+        if (n.text && n.text !== match.text) { match.text = n.text; changed = true; }
+        if (n.fromLibrary.sharedOn && JSON.stringify(n.fromLibrary) !== JSON.stringify(match.fromLibrary)) { match.fromLibrary = n.fromLibrary; changed = true; }
+      }
       if (n.refined && n.refined !== match.refined) { match.refined = n.refined; changed = true; }
       if (n.title && n.title !== match.title) { match.title = n.title; changed = true; }
       // a backup brings its sticky notes back; a class file (no sticky) never removes yours
