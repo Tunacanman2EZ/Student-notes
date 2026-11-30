@@ -54,6 +54,20 @@ with sync_playwright() as p:
     ok("All brings the normal round back", pg.evaluate("Quiz.deck") == "all" and not pg.inner_text('#quiz-stats').startswith("Practice"))
     pg.evaluate("() => openQuiz(App.notes.filter(n => n.className.startsWith('Study')), 'Study')"); pg.wait_for_timeout(150)
     ok("a class with nothing to pick hides the picker", not pg.locator('#quiz-picker').is_visible())
+    # a flipped card with a long reason and a long example line: nothing runs off the dialog
+    long_why = "A 403 confirms the resource exists, which lets a client discover valid ids by probing. Returning 404 for both cases reveals nothing."
+    long_ex = "team = Team.query.filter_by(id=team_id, user_id=g.user_id).first()\nif team is None:                       # missing or owned by someone else\n    return 404"
+    pg.evaluate("""([why, ex]) => { const n = App.notes.find(n => n.className.startsWith("DEMO101"));
+      n.struggles = [{ id: "w1", type: "struggle", front: "Another user's team: which status?", back: "404 Not Found", why, example: ex, answer: "short" }];
+      openQuiz([n], 'DEMO101'); }""", [long_why, long_ex]); pg.wait_for_timeout(150)
+    pg.click('#mode-flip'); pg.wait_for_timeout(100)
+    pg.click('.flip-card'); pg.wait_for_timeout(100)
+    ok("the reason sits in its own box below the card", pg.locator('#quiz-body > .quiz-why').count() == 1 and pg.locator('.flip-card .quiz-why').count() == 0)
+    ok("the example sits below the card too", pg.locator('#quiz-body > .quiz-example').count() == 1 and pg.locator('.flip-card .quiz-example').count() == 0)
+    ok("the reason wraps inside the dialog", pg.evaluate("(() => { const d = document.getElementById('quiz-dialog'); return d.scrollWidth <= d.clientWidth + 1; })()"))
+    ok("example code keeps its lines (a long one scrolls)", pg.evaluate("(() => { const pre = document.querySelector('.quiz-example pre'); return getComputedStyle(pre).whiteSpace === 'pre' && pre.getClientRects().length === 1 && pre.offsetHeight < 90; })()"))
+    pg.screenshot(path='/tmp/flip_fixed.png')
+    pg.click('#mode-quiz'); pg.wait_for_timeout(100)
     ok("no page errors", not errs, errs[:2])
     b.close()
 print(f"\n{sum(results)} of {len(results)} passed")

@@ -89,9 +89,8 @@ function drawFlip(body) {
   if (!Flip.flipped && card.kind === "code") side.classList.add("quiz-code");
   const tip = document.createElement("div");
   tip.className = "muted";
-  tip.textContent = Flip.flipped ? (card.why ? "Why it matters: " + card.why : card.kind === "blank" ? card.source : "Answer") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
+  tip.textContent = Flip.flipped ? (card.kind === "blank" ? card.source : "Answer · click to see the question") : (card.kind === "code" ? `${card.ask} Click to flip` : "Click to flip");
   face.append(side, tip);
-  if (Flip.flipped && card.example) face.append(exampleBox(card.example));
   face.addEventListener("click", () => { Flip.flipped = !Flip.flipped; drawQuiz(); });
   const buttons = document.createElement("div");
   buttons.className = "quiz-buttons";
@@ -105,7 +104,11 @@ function drawFlip(body) {
   });
   buttons.append(prev, next, shuffle);
   if (note) buttons.append(button("Open the note", "ghost", () => { $("quiz-dialog").close(); openNoteAnywhere(note); }));
-  body.append(where, face, buttons);
+  body.append(where, face);
+  // the example and the reason sit below the card, not inside it: they wrap, scroll and can be copied
+  if (Flip.flipped && card.example) body.append(exampleBox(card.example));
+  if (Flip.flipped && card.why) body.append(whyBox(card.why));
+  body.append(buttons);
   body.focus();
 }
 
@@ -212,12 +215,7 @@ function drawQuiz() {
   body.append(back);
   if (practiceLevel(card, App.quiz) && card.solution) body.append(exampleBox(card.solution, "Full code"));
   else if (card.example) body.append(exampleBox(card.example));
-  if (card.why) {
-    const why = document.createElement("div");
-    why.className = "quiz-why";
-    why.textContent = "Why it matters: " + card.why;
-    body.append(why);
-  }
+  if (card.why) body.append(whyBox(card.why));
   if (card.kind === "blank" || (card.back !== card.source && !card.own)) body.append(full);
   if ((Quiz.typed || "").trim()) {
     const verdict = document.createElement("div");
@@ -315,6 +313,14 @@ function exampleBox(code, title = "Example") {
   pre.textContent = code;
   box.append(label, pre);
   return box;
+}
+
+// The reason a card matters, in its own box (Quiz and Flip cards use the same one).
+function whyBox(text) {
+  const why = document.createElement("div");
+  why.className = "quiz-why";
+  why.textContent = "Why it matters: " + text;
+  return why;
 }
 
 function para(text) { const p = document.createElement("p"); p.textContent = text; return p; }
