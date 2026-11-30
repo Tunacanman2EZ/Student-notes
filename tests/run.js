@@ -741,6 +741,26 @@ check("your own notes are never replaced by a Library lesson with the same topic
   assert.equal(mine[0].text, "My own words");
 });
 
+// ---- Ask my notes: flash cards answer questions, and sentences find more ----
+check("a note's flash cards are searchable and can answer a question", () => {
+  const n = { id: "k1", className: "PSYC100: General psychology", topic: "Motivation · Lesson 9", title: "Work stress",
+    text: "Notes about the job demands-resources model.", refined: "IN PLAIN WORDS\nThe JD-R model looks at work.",
+    struggles: [{ id: "c1", type: "core", front: "In the JD-R model, when does burnout develop?", back: "When job demands persistently outweigh job resources" }] };
+  assert.equal(searchNotes([n], "burnout").length, 1, "found through its card");
+  const lines = answerFrom(searchNotes([n], "when does burnout develop"));
+  assert.ok(lines.length && lines[0].section === "FLASH CARD", JSON.stringify(lines));
+  assert.ok(lines[0].text.includes("outweigh job resources"));
+});
+check("a sentence may miss one of two words; two keywords stay strict", () => {
+  const n = { id: "k2", className: "X", topic: "t", title: "Burnout", text: "Burnout comes from demands.", refined: "" };
+  assert.equal(searchNotes([n], "when does burnout happen").length, 1);
+  assert.equal(searchNotes([n], "burnout gather").length, 0);
+});
+check("a question word later in the sentence still counts as a question", () => {
+  assert.ok(looksLikeQuestion("my page has no styling what do i check"));
+  assert.ok(!looksLikeQuestion("left join missing rows"));
+});
+
 // ---------- result ----------
 console.log(`${passed} passed, ${failed.length} failed`);
 if (failed.length) { console.log("\nFAILED:\n  " + failed.join("\n  ")); process.exit(1); }

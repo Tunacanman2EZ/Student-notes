@@ -46,16 +46,17 @@ function makeSnippet(text, terms, width = 150) {
 }
 
 // How much a match counts in each part of a note.
-const WEIGHTS = { title: 8, topic: 4, sticky: 3, className: 2, refined: 1, text: 1 };   // sticky = your sticky note
+const WEIGHTS = { title: 8, topic: 4, sticky: 3, cards: 2, className: 2, refined: 1, text: 1 };   // sticky = your sticky note, cards = its checked flash cards
 const FIELDS = Object.keys(WEIGHTS);
-const ENOUGH = 5;
+const ENOUGH = 8;
 const MISS_COST = 12;  // a close match missing one of your words ranks lower, but a strong title can still win   // fewer exact results than this → add close matches under them
 
 // Words too common to help in a question ("how do I hash passwords" → "hash passwords").
 const SMALL_WORDS = new Set(("a an the and or but of to in on at for from by with as is are was were be been " +
   "it its this that these those i me my we our you your he she they them do does did doing done " +
   "how what why when where which who whom can could should would will shall may might must " +
-  "if then so than there here about into over just very got make between difference explain tell meaning").split(" "));
+  "if then so than there here about into over just very got make between difference explain tell meaning " +
+  "put use get happen happens need want thing things way").split(" "));
 
 // ---------- remembering each note (speed) ----------
 // A note's searchable text is built once and kept until the note changes.
@@ -63,9 +64,20 @@ const noteCache = new WeakMap();
 
 function wordsOf(s) { return s.match(/[a-z0-9_]+(?:'[a-z]+)?/g) || []; }
 
+// A note's flash cards as one searchable text: each card's question, answer and why.
+const cardsTextCache = new WeakMap();   // rebuilt only when the note's card lists change
+function cardsText(note) {
+  const hit = cardsTextCache.get(note);
+  if (hit && hit.s === note.struggles && hit.c === note.cards) return hit.text;
+  const text = [...(note.struggles || []), ...(note.cards || [])]
+    .filter(c => c && c.front && c.back).map(c => `${c.front}\n${c.back}\n${c.why || ""}`).join("\n");
+  cardsTextCache.set(note, { s: note.struggles, c: note.cards, text });
+  return text;
+}
+
 // noSticky (Recording mode): the sticky note is left out, so a search can't reveal it.
 function indexNote(note, noSticky = false) {
-  const raw = FIELDS.map(f => f === "sticky" && noSticky ? "" : note[f] || "");
+  const raw = FIELDS.map(f => f === "sticky" && noSticky ? "" : f === "cards" ? cardsText(note) : note[f] || "");
   const hit = noteCache.get(note);
   if (hit && hit.raw.every((r, i) => r === raw[i])) return hit;
   const fields = {}, words = new Set();
@@ -207,6 +219,9 @@ function searchNotes(notes, query, className = "", opts = {}) {
   const tries = [
     () => ({ list: realTerms.map(t => [t]), exact: true, allowMiss: 0 }),
     () => ({ list: close(), exact: false, allowMiss: realTerms.length >= 3 ? Math.max(1, Math.floor(realTerms.length / 3)) : 0 }),
+    // still too few, and it's a sentence ("when does burnout happen"), not two keywords?
+    // then a note may miss one of the two words. "scrypt gather" stays strict.
+    () => ({ list: close(), exact: false, allowMiss: realTerms.length === 2 && terms.length > realTerms.length ? 1 : 0 }),
   ];
 
   // Exact matches come first. If there are only a few, close matches are added under them.
