@@ -122,7 +122,8 @@ async function saveBackup(choose) {
     a.click();
     URL.revokeObjectURL(a.href);
     await recordBackup(App.notes.length);
-    showMessage(msg, `Downloaded ${App.notes.length} notes. Keep the file somewhere safe, like a USB stick or cloud drive, and delete older backups you don't need.`, "ok");
+    showMessage(msg, `Your browser is downloading a backup of ${App.notes.length} notes. Check your Downloads folder that it's there `
+      + `(if your browser asked where to save it and you cancelled, click Save backup again), then keep it somewhere safe and delete older backups.`, "ok");
   }
   showBackupFile();
   showBackupReminder();
@@ -132,7 +133,7 @@ async function saveBackup(choose) {
 async function showBackupFile() {
   const where = $("backup-file");
   if (!canPickFile()) {
-    where.textContent = "This browser downloads a new backup file each time. Chrome and Edge can update one file instead.";
+    where.textContent = "This browser downloads a new backup file each time: check your Downloads folder after saving. Chrome and Edge can update one file instead.";
     $("backup-choose").hidden = true;
     return;
   }

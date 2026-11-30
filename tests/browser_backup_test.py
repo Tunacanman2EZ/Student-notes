@@ -1,7 +1,7 @@
 # Notes Vault: backup reminders and restore, in a real browser.
 #   python tests/browser_backup_test.py      (needs Python + Playwright)
 from playwright.sync_api import sync_playwright
-import glob, gzip, json, pathlib, tempfile
+import os, sys, glob, gzip, json, pathlib, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = (ROOT / 'index.html').as_uri()
 FILES = sorted(glob.glob(str(ROOT / 'examples' / '*.json')))
@@ -9,11 +9,12 @@ ALL = [n for f in FILES for n in json.load(open(f))['notes']]
 PUT = """([k, v]) => new Promise(r => { const q = indexedDB.open('notesVault'); q.onsuccess = () => {
   const tx = q.result.transaction('data', 'readwrite'); tx.objectStore('data').put(v, k); tx.oncomplete = () => { q.result.close(); r(1); }; }; })"""
 results = []
+BROWSER = os.environ.get("NV_BROWSER", "chromium")   # chromium, firefox or webkit (the engine Safari uses)
 def ok(name, cond, detail=""):
     results.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
 def settle(pg, ms=450): pg.wait_for_timeout(ms)
 with sync_playwright() as p:
-    b = p.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1366, "height": 900})
+    b = getattr(p, BROWSER).launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1366, "height": 900})
     ctx.add_init_script("delete window.showSaveFilePicker")   # like Firefox and Safari: backups download
     pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -59,4 +60,5 @@ with sync_playwright() as p:
       const g = q.result.transaction('data').objectStore('data').get('progress'); g.onsuccess = () => r(g.result || {}); }; })""")
     ok("restore: checkmarks are back", len(bk['progress']) == 1 and pg3_progress == bk['progress'], f"{len(pg3_progress)} checkmark(s)")
     b.close()
-print(f"\n{sum(results)} of {len(results)} passed")
+print(f"\n{sum(results)} of {len(results)} passed ({BROWSER})")
+sys.exit(0 if all(results) else 1)

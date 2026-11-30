@@ -3,12 +3,13 @@
 # that records what would be written, because a test can't click a real system dialog.
 #   python tests/browser_backupfile_test.py      (needs Python + Playwright)
 from playwright.sync_api import sync_playwright
-import glob, json, pathlib, tempfile
+import os, sys, glob, json, pathlib, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 URL = (ROOT / 'index.html').as_uri()
 FILES = sorted(glob.glob(str(ROOT / 'examples' / '*.json')))
 ALL = [n for f in FILES for n in json.load(open(f))['notes']]
 results = []
+BROWSER = os.environ.get("NV_BROWSER", "chromium")   # chromium, firefox or webkit (the engine Safari uses)
 def ok(name, cond, detail=""):
     results.append(bool(cond)); print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
 def settle(pg, ms=450): pg.wait_for_timeout(ms)
@@ -28,7 +29,7 @@ NEW_CLASS = {"app": "notes-vault", "version": 1, "notes": [
     {"className": "ZZ300: Imported Class", "topic": f"Week 1 · Lesson {i}", "title": f"Lesson {i}",
      "text": f"Lesson {i} notes about topic number {i}.", "date": "2026-11-20"} for i in range(1, 13)]}
 with sync_playwright() as p:
-    b = p.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1200, "height": 900}); pg = ctx.new_page()
+    b = getattr(p, BROWSER).launch(); ctx = b.new_context(accept_downloads=True, viewport={"width": 1200, "height": 900}); pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     downloads = []; pg.on('download', lambda d: downloads.append(d))
     pg.goto(URL); settle(pg)
@@ -51,10 +52,19 @@ with sync_playwright() as p:
     pg.set_input_files('#import-file', str(path)); settle(pg, 700)
     ok("a class imported after a backup brings the big reminder back", pg.locator('#backup-banner').is_visible()
        and "added 12 lessons" in pg.inner_text('#banner-text'), pg.inner_text('#banner-text'))
+    # cancel the picker from the banner: nothing is saved, and the warning must NOT clear
+    counts = "[Store.notesAtBackup, Store.savesSinceBackup, Store.lastBackupOn]"
+    before = pg.evaluate(counts)
+    pg.evaluate("window.__h = null; window.__cancel = true"); pg.click('#banner-backup'); settle(pg, 600)
+    ok("cancelling the picker keeps the warning", pg.locator('#backup-banner').is_visible() and "added 12 lessons" in pg.inner_text('#banner-text'))
+    ok("…and the change counts and last backup date are untouched", pg.evaluate(counts) == before, f"{before} -> {pg.evaluate(counts)}")
+    ok("…and nothing was written", pg.evaluate("window.__writes") == 2)
+    pg.evaluate("window.__h = { name: 'notes-vault-backup.json.gz', queryPermission: async () => 'granted', requestPermission: async () => 'granted', createWritable: async () => ({ write: async b => { window.__last = b; }, close: async () => { window.__writes++; } }) }")
     pg.click('#banner-backup'); settle(pg, 700)
     ok("saving again clears it", not pg.locator('#backup-banner').is_visible() and pg.evaluate("window.__writes") == 3)
+    picks = pg.evaluate("window.__picks")
     pg.click('#backup-choose'); settle(pg, 700)
-    ok("'Use a different file' asks again", pg.evaluate("window.__picks") == 2)
+    ok("'Use a different file' asks again", pg.evaluate("window.__picks") == picks + 1)
     pg.evaluate("window.__cancel = true"); pg.click('#backup-choose'); settle(pg, 500)
     ok("closing the picker saves nothing and says so", "No file picked" in pg.inner_text('#backup-message') and pg.evaluate("window.__writes") == 4)
     # restore the compressed file into a brand-new browser
@@ -66,4 +76,5 @@ with sync_playwright() as p:
     ok("a compressed backup loads in a fresh browser", pg2.locator('.note').count() == len(ALL) + 12, pg2.locator('.note').count())
     ok("no page errors", not errs, errs[:2])
     b.close()
-print(f"\n{sum(results)} of {len(results)} passed")
+print(f"\n{sum(results)} of {len(results)} passed ({BROWSER})")
+sys.exit(0 if all(results) else 1)
