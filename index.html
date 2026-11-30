@@ -37,7 +37,7 @@
       <div id="backup-banner" class="banner" role="status" hidden>
         <span id="banner-text"></span>
         <span class="banner-buttons">
-          <button id="banner-backup" class="small">Download backup now</button>
+          <button id="banner-backup" class="small">Save backup now</button>
           <button id="banner-later" class="ghost small">Remind me tomorrow</button>
         </span>
       </div>
@@ -132,11 +132,13 @@
       <p id="backup-status" class="muted"></p>
       <p class="muted">Your notes only live in this browser. A backup file is your safety net: keep it somewhere safe, like a USB stick or a cloud drive.
         <strong>To restore</strong> (new computer, cleared browser): click <em>Load a file</em> and pick your backup. Your notes, classes and checkmarks come back.</p>
-      <button id="export-btn">Download backup</button>
+      <button id="export-btn">Save backup</button>
+      <button id="backup-choose" class="ghost small" hidden>Use a different file</button>
       <label class="file-btn">
         Load a file
-        <input id="import-file" type="file" accept=".json,application/json">
+        <input id="import-file" type="file" accept=".json,.gz,application/json,application/gzip">
       </label>
+      <p id="backup-file" class="muted small-print"></p>
       <p id="backup-message"></p>
       <p id="storage-info" class="muted"></p>
     </section>
@@ -283,7 +285,7 @@
         Sticky notes are then hidden everywhere: on the lessons, in search, in Ask my notes and in the quiz. Click it again when you're done.
         Sticky lines with an email, a password or a token never become flash cards, even with Recording off.</p>
       <h3>Keep a backup</h3>
-      <p>Because your notes live only in this browser, clearing its data deletes them. Use <strong>Backup → Download backup</strong>
+      <p>Because your notes live only in this browser, clearing its data deletes them. Use <strong>Backup → Save backup</strong>
         and keep the file somewhere safe. <strong>Load a file</strong> brings everything back.</p>
       <h3>Delete everything</h3>
       <p><strong>Download a backup first</strong> if you might want your notes again. Then remove this site's data from your browser:</p>

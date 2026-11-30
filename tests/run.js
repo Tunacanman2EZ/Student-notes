@@ -622,6 +622,24 @@ check("'Remind me tomorrow' hides the big reminder until then", () => {
   assert.equal(backupStatus({ noteCount: 5, now: NOW_ISO, snoozeUntil: "2026-11-25T20:00:00Z" }).banner, true);
 });
 check("messages are plain words", () => assert.ok(backupMessage({ level: "stale", days: 12 }).includes("12 days ago")));
+check("a recent backup, then a whole class imported: big reminder right away", () => {
+  const s = backupStatus({ noteCount: 45, notesAtBackup: 12, saves: 1, lastBackupOn: "2026-11-26T10:00:00Z", changedOn: "2026-11-26T12:00:00Z", now: NOW_ISO });
+  assert.deepEqual([s.level, s.banner, s.added], ["many", true, 33]);
+  assert.ok(backupMessage(s).includes("added 33 lessons"), backupMessage(s));
+});
+check("a recent backup, then many small saves: big reminder", () => {
+  const s = backupStatus({ noteCount: 12, notesAtBackup: 12, saves: 25, lastBackupOn: "2026-11-26T10:00:00Z", changedOn: "2026-11-26T12:00:00Z", now: NOW_ISO });
+  assert.deepEqual([s.level, s.banner], ["many", true]);
+  assert.ok(backupMessage(s).includes("25 changes"), backupMessage(s));
+});
+check("a few changes since a recent backup: still just the dot", () => {
+  const s = backupStatus({ noteCount: 15, notesAtBackup: 12, saves: 4, lastBackupOn: "2026-11-26T10:00:00Z", changedOn: "2026-11-26T12:00:00Z", now: NOW_ISO });
+  assert.deepEqual([s.level, s.banner], ["changed", false]);
+});
+check("'Remind me tomorrow' also quiets the many-changes reminder", () =>
+  assert.equal(backupStatus({ noteCount: 45, notesAtBackup: 12, lastBackupOn: "2026-11-26T10:00:00Z", changedOn: "2026-11-26T12:00:00Z", now: NOW_ISO, snoozeUntil: "2026-11-27T20:00:00Z" }).banner, false));
+check("older backups without a lesson count still work", () =>
+  assert.equal(backupStatus({ noteCount: 45, lastBackupOn: "2026-11-26T10:00:00Z", changedOn: "2026-11-26T12:00:00Z", now: NOW_ISO }).level, "changed"));
 
 // ---------- sharing (in its own file) ----------
 require("./share.test.js")(check);

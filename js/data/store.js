@@ -34,7 +34,8 @@ const STORE = "data";
 const DATA_VERSION = 2;                   // the note format this app writes
 
 const Store = { kind: "unknown", movedFromLocalStorage: 0, movedToV2: 0, warning: "",
-                lastBackupOn: null, changedOn: null };   // the two dates for backup reminders   // shown on screen
+                lastBackupOn: null, changedOn: null,      // the two dates for backup reminders
+                notesAtBackup: null, savesSinceBackup: 0 }; // how much changed since the last backup
 
 function newProfile() {
   const id = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID()
@@ -139,7 +140,7 @@ async function loadData() {
     const progress = (await dbGet(db, "progress")) || {};
     const backup = (await dbGet(db, "backup")) || null;
     const changed = (await dbGet(db, "changed")) || null;
-    Store.lastBackupOn = backup && backup.on; Store.changedOn = changed && changed.on;
+    rememberBackupInfo(backup, changed);
     const classmates = (await dbGet(db, "classmates")) || [];
     const quiz = (await dbGet(db, "quiz")) || {};
     return { notes, classes: classes || [], profile: profile || newProfile(), progress, backup, changed, classmates, quiz };
@@ -157,16 +158,24 @@ async function loadData() {
       else classes = classes || [];
     }
     const backup = lsGet("notesVault.backup", null), changed = lsGet("notesVault.changed", null);
-    Store.lastBackupOn = backup && backup.on; Store.changedOn = changed && changed.on;
+    rememberBackupInfo(backup, changed);
     return { notes, classes, profile, progress: lsGet(LS_PROGRESS, {}), backup, changed, classmates: lsGet("notesVault.classmates", []), quiz: lsGet("notesVault.quiz", {}) };
   }
 }
 
+function rememberBackupInfo(backup, changed) {
+  Store.lastBackupOn = backup && backup.on;
+  Store.notesAtBackup = backup && typeof backup.notes === "number" ? backup.notes : null;
+  Store.changedOn = changed && changed.on;
+  Store.savesSinceBackup = changed && changed.saves || 0;
+}
+
 // Save any of { notes, classes, profile, progress } together, in one all-or-nothing write.
-// Saving your data also records WHEN it changed (for backup reminders), in the same write.
+// Saving your data also records WHEN it changed and how many saves since the last backup
+// (for backup reminders), in the same write.
 async function saveData(parts) {
   if (["notes", "classes", "profile", "progress"].some(k => k in parts)) {
-    parts = { ...parts, changed: { on: new Date().toISOString() } };
+    parts = { ...parts, changed: { on: new Date().toISOString(), saves: (Store.savesSinceBackup || 0) + 1 } };
   }
   let ok;
   if (!db) ok = lsSet(parts);
@@ -174,16 +183,27 @@ async function saveData(parts) {
     try { ok = await dbPutAll(db, parts); }
     catch (err) { console.error("Could not save:", err); Store.lastError = `${err && err.name || "Error"}: ${err && err.message || err}`; ok = false; }
   }
-  if (ok && parts.changed) Store.changedOn = parts.changed.on;
+  if (ok && parts.changed) { Store.changedOn = parts.changed.on; Store.savesSinceBackup = parts.changed.saves || 0; }
   return ok;
 }
 
-// "Download backup" was clicked: remember when, and how many notes it held.
+// A backup was saved: remember when and how many notes it held, and start the change count over.
 async function recordBackup(noteCount) {
   const backup = { on: new Date().toISOString(), notes: noteCount };
-  const ok = await saveData({ backup });
-  if (ok) Store.lastBackupOn = backup.on;
+  const ok = await saveData({ backup, changed: { on: Store.changedOn, saves: 0 } });   // the count starts over
+  if (ok) { Store.lastBackupOn = backup.on; Store.notesAtBackup = noteCount; }
   return ok;
+}
+
+// The backup file you picked (Chrome and Edge can save to the same file every time).
+// Kept in the database; the browser still asks your permission again on a new visit.
+async function loadBackupHandle() {
+  if (!db) return null;
+  try { return (await dbGet(db, "backupFile")) || null; } catch { return null; }
+}
+async function saveBackupHandle(handle) {
+  if (!db) return false;
+  try { return await dbPutAll(db, { backupFile: handle }); } catch { return false; }
 }
 
 // Ask the browser to keep this data even when the disk gets full (it may say no; that's fine).
