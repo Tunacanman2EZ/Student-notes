@@ -45,6 +45,11 @@ with sync_playwright() as p:
     ok("Read lists every lesson", row.locator(".library-lesson").count() == lessons)
     row.locator(".library-lesson summary").first.click(); pg.wait_for_timeout(200)
     ok("a lesson shows who shared it", "Shared by Sam" in row.inner_text())
+    fix = row.locator(".library-lesson a.library-fix").first
+    href = fix.get_attribute("href") or ""
+    ok("each version has a Suggest a fix link", fix.inner_text() == "Suggest a fix")
+    ok("it opens a new GitHub issue, in a new tab", href.startswith("https://github.com/Tunacanman2EZ/student-notes/issues/new?title=Fix%3A") and fix.get_attribute("target") == "_blank", href[:80])
+    ok("the issue is filled in with who shared it", "Shared%20by%3A%20Sam" in href)
     row.get_by_role("button", name="Add to my notes").click(); pg.wait_for_timeout(1000)
     ok("Add to my notes adds every lesson", pg.inner_text("#count") == str(lessons), pg.inner_text("#count"))
     row = pg.locator(".library-class").first

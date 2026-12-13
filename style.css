@@ -376,6 +376,7 @@ button.lock.on { background: #3a2a16; color: #ffb454; }
 .library-lessons { margin-top: 10px; display: grid; gap: 6px; }
 .library-lesson summary { cursor: pointer; padding: 4px 0; }
 .library-by { margin: 8px 0 4px; }
+.library-fix { display: inline-block; margin: 4px 0 8px; }
 
 /* Ask my notes: the answer box above the results */
 #ask-box[hidden], #scoreboard-download[hidden] { display: none; }

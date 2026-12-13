@@ -62,7 +62,7 @@ async function renderLibraryPanel() {
       const cls = await loadLibraryClass(entry);
       lessons.innerHTML = "";
       if (!cls) { lessons.textContent = "This class couldn't be loaded. Try again later."; return; }
-      for (const l of cls.lessons) lessons.append(libraryLesson(l));
+      for (const l of cls.lessons) lessons.append(libraryLesson(l, cls));
     });
 
     add.addEventListener("click", async () => {
@@ -92,8 +92,9 @@ async function renderLibraryPanel() {
   }
 }
 
-// One lesson in "Read": its title, then each student's version.
-function libraryLesson(l) {
+// One lesson in "Read": its title, then each student's version, each with "Suggest a fix"
+// (a prefilled GitHub issue, core/library.js).
+function libraryLesson(l, cls) {
   const box = document.createElement("details");
   box.className = "library-lesson";
   const sum = document.createElement("summary");
@@ -108,7 +109,14 @@ function libraryLesson(l) {
       const body = document.createElement("div");
       body.className = "note-text refined";
       body.append(withCodeBoxes(v.refined));
-      box.append(by, body);
+      const fix = document.createElement("a");
+      fix.className = "library-fix muted";
+      fix.href = suggestFixUrl(cls, l, v);
+      fix.target = "_blank";
+      fix.rel = "noopener";
+      fix.textContent = "Suggest a fix";
+      fix.title = "Opens a new GitHub issue for this lesson. Nothing is sent until you press Submit there.";
+      box.append(by, body, fix);
     }
   }, { once: false });
   return box;

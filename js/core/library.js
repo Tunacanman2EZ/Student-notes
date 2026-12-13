@@ -79,16 +79,50 @@ function newestVersion(lesson) {
   return lesson.versions.reduce((a, b) => ((b.sharedOn || "") > (a.sharedOn || "") ? b : a));
 }
 
+// A library lesson's id: fixed per class + lesson, so it names the same lesson everywhere
+// (the note "Add to my notes" makes, and a "Suggest a fix" issue).
+function libraryLessonId(libClass, lesson) {
+  const slug = (lesson.topic || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return `lib-${libClass.key}-${slug}`;
+}
+
+// "Suggest a fix" (13 Dec): a link that opens a new GitHub issue already filled in with the class,
+// the lesson and whose version it is, so a mistake in a shared note gets fixed once instead of
+// copied by everyone who reads it. Nothing is sent until the reader presses Submit on GitHub.
+// GitHub issues are public, so the text asks for no lesson material and nothing personal
+// (the same rule as shared notes).
+const LIBRARY_ISSUES_URL = "https://github.com/Tunacanman2EZ/student-notes/issues/new";
+const SUGGEST_FIX_REMINDER = "Please don't paste text from the course's lessons, or anything personal (names, emails, logins). GitHub issues are public.";
+
+function suggestFixUrl(libClass, lesson, version) {
+  const label = `${lesson.topic}${lesson.title ? " · " + lesson.title : ""}`;
+  const title = `Fix: ${libClass.name} · ${label}`;
+  const body = [
+    `Class: ${libClass.name}`,
+    `Lesson: ${label}`,
+    `Shared by: ${version.contributor.displayName}`,
+    `Lesson id: ${libraryLessonId(libClass, lesson)}`,
+    "",
+    "What's wrong:",
+    "",
+    "",
+    "What it should say:",
+    "",
+    "",
+    SUGGEST_FIX_REMINDER,
+  ].join("\n");
+  return `${LIBRARY_ISSUES_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+}
+
 // "Add to my notes": turn a library class into notes for your own app.
 // One note per lesson, from the newest version. Each note remembers who shared it (fromLibrary),
 // so the Share page never shares someone else's notes as yours.
 // The id is fixed per class + lesson, so adding the same class again updates instead of copying.
 function libraryClassToNotes(libClass, now = new Date().toISOString()) {
-  const slug = s => (s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
   return libClass.lessons.filter(l => l.versions.length).map(l => {
     const v = newestVersion(l);
     return {
-      id: `lib-${libClass.key}-${slug(l.topic)}`,
+      id: libraryLessonId(libClass, l),
       className: libClass.name, topic: l.topic, title: v.title || l.title || "", order: l.order || 0,
       date: l.date || "", dateEnd: l.dateEnd || null,
       text: v.original || v.refined, refined: v.refined, addedOn: now,
@@ -105,4 +139,4 @@ function libraryNotesToAdd(libNotes, myClassNotes) {
   return libNotes.filter(n => !ownTopics.has(n.topic));
 }
 
-if (typeof module !== "undefined") module.exports = { libraryClassKey, buildLibrary, combineLibraryClasses, newestVersion, libraryClassToNotes, libraryNotesToAdd };
+if (typeof module !== "undefined") module.exports = { libraryClassKey, buildLibrary, combineLibraryClasses, newestVersion, libraryLessonId, suggestFixUrl, SUGGEST_FIX_REMINDER, libraryClassToNotes, libraryNotesToAdd };

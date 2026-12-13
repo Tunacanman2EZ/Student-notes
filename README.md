@@ -13,6 +13,8 @@ New here? Click **❓ Help** at the top, or take the 1-minute tour. **🔒 Priva
 Open the app's page (or download this repo and double-click `index.html`), then:
 1. **Library**: start with notes other students shared. Read any lesson, or click **Add to my notes**
    to copy a whole class into your app. (If you already have the class, only the lessons you're missing come in.)
+   Spot a mistake in a shared lesson? Click **Suggest a fix** under it: it opens a GitHub issue already filled in
+   with the class, the lesson and who shared it. Nothing is sent until you press Submit there.
 2. **＋ Add notes**: paste a whole class. It's split into one note per lesson automatically.
    Or use **Backup → Load a file** to load a notes file.
    Rough notes? Open one and click **✨ Make it nice**: copy the ready-made instruction into any AI, paste
