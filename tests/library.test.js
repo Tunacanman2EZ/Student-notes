@@ -1,6 +1,8 @@
 // Notes Vault: the library and Compare (run through node tests/run.js)
 const assert = require("node:assert/strict");
-const { buildLibrary, libraryClassKey, combineLibraryClasses, newestVersion, libraryClassToNotes, libraryNotesToAdd } = require("../js/core/library.js");
+const fs = require("node:fs");
+const path = require("node:path");
+const { buildLibrary, libraryClassKey, combineLibraryClasses, newestVersion, libraryLessonId, suggestFixUrl, SUGGEST_FIX_REMINDER, libraryClassToNotes, libraryNotesToAdd } = require("../js/core/library.js");
 const { sameCourse, compareRows, myTextFor, missingLessons, whatsNew } = require("../js/core/compare.js");
 const { buildContribution, shareCheck } = require("../js/core/share.js");
 const { migrateToV2 } = require("../js/core/classes.js");
@@ -107,5 +109,44 @@ module.exports = function libraryTests(check) {
     assert.equal(app.filter(n => n.topic === "Week 1 · Lesson 1").length, 1);    // no second copy of Lesson 1
     assert.ok(app[0].refined.includes("game backend"));                          // updated to Sam's newer version
     assert.equal(app[0].sticky, "ask about this in class");
+  });
+
+  // ---------- "Suggest a fix": a prefilled GitHub issue for one classmate's version of a lesson ----------
+  const fixParts = url => { const u = new URL(url); return { base: u.origin + u.pathname, title: u.searchParams.get("title"), body: u.searchParams.get("body") }; };
+  const lesson1 = demo.lessons[0];
+  const alexV = lesson1.versions.find(v => v.contributor.displayName === "Alex");
+  const fix = fixParts(suggestFixUrl(demo, lesson1, alexV));
+  check("fix: opens a new issue on the app's repo", () => assert.equal(fix.base, "https://github.com/Tunacanman2EZ/student-notes/issues/new"));
+  check("fix: the title names the class and the lesson", () =>
+    assert.equal(fix.title, "Fix: DEMO101: Building Web APIs · Week 1 · Lesson 1 · Intro"));
+  check("fix: the body says whose version it is and the lesson's id", () => {
+    assert.ok(fix.body.includes("Shared by: Alex"));
+    assert.ok(fix.body.includes("Lesson id: lib-demo101-week-1-lesson-1"));
+  });
+  check("fix: asks what's wrong and what it should say", () =>
+    assert.ok(fix.body.includes("What's wrong:") && fix.body.includes("What it should say:")));
+  check("fix: reminds them issues are public (no lesson text, nothing personal)", () => assert.ok(fix.body.endsWith(SUGGEST_FIX_REMINDER)));
+  check("fix: the id is the same one 'Add to my notes' gives the note", () =>
+    assert.deepEqual(libraryClassToNotes(demo).map(n => n.id), demo.lessons.map(l => libraryLessonId(demo, l))));
+  check("fix: a lesson with no title still reads cleanly", () =>
+    assert.equal(fixParts(suggestFixUrl(demo, { ...lesson1, title: "" }, alexV)).title, "Fix: DEMO101: Building Web APIs · Week 1 · Lesson 1"));
+
+  // Every lesson in the real shared library (contributions/) gets a link that's filled in and short
+  // enough for GitHub to open (it refuses very long addresses; 8,000 characters is a safe limit).
+  check("fix: every shared lesson's link is filled in correctly", () => {
+    const dir = path.join(__dirname, "..", "contributions");
+    const files = fs.readdirSync(dir).filter(n => n.endsWith(".json")).map(n => ({ name: n, file: JSON.parse(fs.readFileSync(path.join(dir, n), "utf8")) }));
+    const real = buildLibrary(files);
+    let links = 0;
+    for (const cls of Object.values(real.classes)) for (const l of cls.lessons) for (const v of l.versions) {
+      const url = suggestFixUrl(cls, l, v);
+      const f = fixParts(url);
+      assert.ok(url.length < 8000, `${l.topic}: ${url.length} characters`);
+      assert.ok(f.title.startsWith(`Fix: ${cls.name} · ${l.topic}`), f.title);
+      assert.ok(f.body.includes(`Lesson id: ${libraryLessonId(cls, l)}`), l.topic);
+      assert.ok(f.body.includes(`Shared by: ${v.contributor.displayName}`), l.topic);
+      links++;
+    }
+    assert.ok(links > 0, "no shared lessons found");
   });
 };
