@@ -2,10 +2,10 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { buildLibrary, libraryClassKey, combineLibraryClasses, newestVersion, libraryLessonId, suggestFixUrl, SUGGEST_FIX_REMINDER, libraryClassToNotes, libraryNotesToAdd } = require("../js/core/library.js");
+const { buildLibrary, libraryClassKey, lessonTitleKey, combineLibraryClasses, newestVersion, libraryLessonId, suggestFixUrl, SUGGEST_FIX_REMINDER, libraryClassToNotes, libraryNotesToAdd } = require("../js/core/library.js");
 const { sameCourse, compareRows, myTextFor, missingLessons, whatsNew } = require("../js/core/compare.js");
 const { buildContribution, shareCheck } = require("../js/core/share.js");
-const { migrateToV2 } = require("../js/core/classes.js");
+const { migrateToV2, looseCourseCode } = require("../js/core/classes.js");
 
 module.exports = function libraryTests(check) {
   const lesson = (topic, title, order, refined) => ({ id: topic, className: "DEMO101: Building Web APIs", topic, title, order, date: "2026-01-05", text: refined, refined });
@@ -148,5 +148,94 @@ module.exports = function libraryTests(check) {
       links++;
     }
     assert.ok(links > 0, "no shared lessons found");
+  });
+
+  // ---------- Matching classmates who typed things differently (14 Dec) ----------
+  // Same class however the code was typed; same lesson by title when weeks and units are numbered differently.
+  check("match: the course code is found however it was typed", () => {
+    for (const name of ["be101 intro", "BE-101 Intro", "BE 101: Intro", "Intro to Backend (BE101)", "[be101] notes"])
+      assert.equal(looseCourseCode({ code: "", name }), "BE101", name);
+    assert.equal(looseCourseCode({ code: "be-101", name: "x" }), "BE101");
+  });
+  check("match: things that only look like codes aren't codes", () => {
+    for (const name of ["Week 10 notes", "Study Skills!", "Python 3 basics", "be101x", "AI Fluency: Framework & Foundations"])
+      assert.equal(looseCourseCode({ code: "", name }), "", name);
+  });
+  check("match: every way of typing the code gives the same library class", () => {
+    for (const name of ["be101 intro", "BE-101 Intro", "Intro to Backend (BE101)"])
+      assert.equal(libraryClassKey({ code: "", name }), "be101", name);
+  });
+  check("match: a class with no code keeps its name as its key", () =>
+    assert.equal(libraryClassKey({ code: "", name: "AI Fluency: Framework & Foundations" }), "ai-fluency-framework-foundations"));
+
+  // Kim typed the class name in small letters and numbers lessons by unit, not week.
+  const kimFile = () => {
+    const f = structuredClone(alex);
+    f.contributor = { id: "id-kim", displayName: "Kim" };
+    f.class = { code: "", name: "demo101 building web apis" };
+    f.lessons = [{ ...f.lessons[0], topic: "Unit 1 · Lesson 1", group: "Unit 1", item: "Lesson 1", refined: "IN PLAIN WORDS\nKim's version." }];
+    return f;
+  };
+  const withKim = buildLibrary([{ name: "a", file: alex }, { name: "s2", file: samNew }, { name: "k", file: kimFile() }]);
+  check("match: Kim's differently typed class joins the same class", () =>
+    assert.deepEqual(Object.keys(withKim.classes), ["demo101"]));
+  check("match: Kim's \"Unit 1 · Lesson 1\" stacks onto \"Week 1 · Lesson 1\" by its title", () => {
+    const l = withKim.classes.demo101.lessons;
+    assert.equal(l.length, 2);
+    assert.deepEqual(l[0].versions.map(v => v.contributor.displayName), ["Alex", "Kim", "Sam"]);
+    assert.equal(l[0].topic, "Week 1 · Lesson 1");
+  });
+  check("match: the library index counts Kim as a third classmate", () =>
+    assert.equal(withKim.index.classes[0].contributors, 3));
+  check("match: a title used twice in one file never pulls lessons together", () => {
+    const f = kimFile();
+    f.lessons = [
+      { ...f.lessons[0], topic: "Unit 1 · Lesson 1", title: "Intro" },
+      { ...f.lessons[0], topic: "Unit 2 · Lesson 1", title: "Intro", order: 201 },
+    ];
+    const lib2 = buildLibrary([{ name: "a", file: alex }, { name: "k", file: f }]).classes.demo101;
+    assert.deepEqual(lib2.lessons.map(l => l.topic), ["Week 1 · Lesson 1", "Unit 1 · Lesson 1", "Unit 2 · Lesson 1"]);
+  });
+  check("match: different titles stay different lessons", () => {
+    const f = kimFile();
+    f.lessons[0] = { ...f.lessons[0], title: "Routes and verbs" };
+    assert.equal(buildLibrary([{ name: "a", file: alex }, { name: "k", file: f }]).classes.demo101.lessons.length, 2);
+  });
+  check("match: the website library + a loaded file also stack by title", () => {
+    const online = buildLibrary([{ name: "a", file: alex }]).classes.demo101;
+    const loaded = buildLibrary([{ name: "k", file: kimFile() }]).classes.demo101;
+    const both = combineLibraryClasses(online, loaded);
+    assert.equal(both.lessons.length, 1);
+    assert.deepEqual(both.lessons[0].versions.map(v => v.contributor.displayName), ["Alex", "Kim"]);
+  });
+  check("match: \"Add to my notes\" skips a lesson you already have under another topic", () => {
+    const kimOnly = libraryClassToNotes(buildLibrary([{ name: "k", file: kimFile() }]).classes.demo101);
+    const mine = [{ id: "m1", topic: "Week 1 · Lesson 1", title: "Intro", refined: "mine" }];
+    assert.deepEqual(libraryNotesToAdd(kimOnly, mine), []);
+    assert.equal(libraryNotesToAdd(kimOnly, [{ id: "m2", topic: "Week 1 · Lesson 2", title: "Routes", refined: "x" }]).length, 1);
+  });
+  check("match: Compare puts Kim's version on your row, not a new one", () => {
+    const m = migrateToV2([lesson("Week 1 · Lesson 1", "Intro", 101, "my notes")]);
+    const libK = buildLibrary([{ name: "k", file: kimFile() }]).classes.demo101;
+    assert.ok(sameCourse(m.classes[0], libK));
+    const rows = compareRows(m.notes, m.classes[0], libK, "id-me");
+    assert.equal(rows.length, 1);
+    assert.ok(rows[0].mine);
+    assert.deepEqual(rows[0].versions.map(v => v.contributor.displayName), ["Kim"]);
+  });
+  check("match: Compare finds the course by a code typed in brackets", () =>
+    assert.ok(sameCourse({ code: "BE101", name: "BE101: Intro" }, { code: "", name: "Intro to Backend (BE101)" })));
+  check("match: titles compare without capitals or punctuation", () =>
+    assert.equal(lessonTitleKey("  What is a database, REALLY?"), lessonTitleKey("what is a database really")));
+
+  // Robert's real library must come out exactly as before: same class keys, nothing merged.
+  check("match: the real library keeps every class key and every lesson", () => {
+    const dir = path.join(__dirname, "..", "contributions");
+    const files = fs.readdirSync(dir).filter(n => n.endsWith(".json")).map(n => ({ name: n, file: JSON.parse(fs.readFileSync(path.join(dir, n), "utf8")) }));
+    const real = buildLibrary(files);
+    assert.deepEqual(Object.keys(real.classes).sort(), files.map(f => f.file.class.code.toLowerCase()).sort());
+    const lessonsIn = files.reduce((s, f) => s + f.file.lessons.length, 0);
+    const lessonsOut = Object.values(real.classes).reduce((s, c) => s + c.lessons.length, 0);
+    assert.equal(lessonsOut, lessonsIn);
   });
 };

@@ -2,13 +2,40 @@
 // Turns the share files in contributions/ into one tidy library:
 //   class → lesson → versions (one per classmate)
 // The same lesson from five classmates is ONE lesson with five versions, not five copies.
+// Same lesson = same topic, or (when classmates number weeks and units differently) same title.
+// Same class = same course code, however it was typed ("be101 intro", "BE-101", "(BE101)").
 // If one classmate shares the same lesson again, their newest version replaces the old one.
 // Files that fail the safety check (core/share.js) are left out.
 
 // A class's key in the library: its code ("demo101"), or its name made safe ("study-skills").
 function libraryClassKey(cls) {
-  const base = (cls.code || cls.name || "class").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const base = (looseCourseCode(cls) || cls.name || "class").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return base.slice(0, 50) || "class";
+}
+
+// A lesson title made comparable: capitals, spaces and punctuation don't matter.
+function lessonTitleKey(title) {
+  return (title || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+// How many times each title appears in a list of lessons or notes.
+function titleCounts(list) {
+  const counts = new Map();
+  for (const x of list) { const k = lessonTitleKey(x.title); if (k) counts.set(k, (counts.get(k) || 0) + 1); }
+  return counts;
+}
+
+// The lesson already in the library that l belongs to: same topic first; if no topic matches,
+// the one lesson with the same title (14 Dec), so "Week 1 · Lesson 2" and "Unit 1 · Lesson 2"
+// stack when they're the same lesson. A title only counts when it's used once on both sides,
+// so repeated titles ("Review", "Project") never pull different lessons together.
+function findSameLesson(lessons, l, incomingTitles) {
+  const byTopic = lessons.find(x => x.topic === l.topic);
+  if (byTopic) return byTopic;
+  const k = lessonTitleKey(l.title);
+  if (!k || incomingTitles.get(k) !== 1) return null;
+  const sameTitle = lessons.filter(x => lessonTitleKey(x.title) === k);
+  return sameTitle.length === 1 ? sameTitle[0] : null;
 }
 
 function buildLibrary(contributions) {
@@ -19,9 +46,10 @@ function buildLibrary(contributions) {
     if (problems.length) { skipped.push({ name: c.name, problems }); continue; }
     const f = c.file;
     const key = libraryClassKey(f.class);
-    const cls = classes[key] || (classes[key] = { key, code: f.class.code || "", name: f.class.name, lessons: {} });
+    const cls = classes[key] || (classes[key] = { key, code: looseCourseCode(f.class) || f.class.code || "", name: f.class.name, lessons: {} });
+    const incomingTitles = titleCounts(f.lessons);
     for (const l of f.lessons) {
-      const lesson = cls.lessons[l.topic] || (cls.lessons[l.topic] = {
+      const lesson = findSameLesson(Object.values(cls.lessons), l, incomingTitles) || (cls.lessons[l.topic] = {
         topic: l.topic, group: l.group, item: l.item, title: l.title, order: l.order,
         date: l.date || "", dateEnd: l.dateEnd || null, versions: [] });
       if (!lesson.title && l.title) lesson.title = l.title;
@@ -50,20 +78,23 @@ function buildLibrary(contributions) {
 }
 
 // Put two library versions of the same class together (the website's library + files you loaded):
-// lessons are matched by topic, versions by classmate, and the newest version of each classmate wins.
+// lessons are matched by topic (or title), versions by classmate, and the newest version of each classmate wins.
 function combineLibraryClasses(...list) {
   const parts = list.filter(Boolean);
   if (!parts.length) return null;
   const lessons = new Map();
-  for (const c of parts) for (const l of c.lessons) {
-    const into = lessons.get(l.topic) || { ...l, versions: [] };
-    if (!into.title && l.title) into.title = l.title;
-    for (const v of l.versions) {
-      const i = into.versions.findIndex(x => x.contributor.id === v.contributor.id);
-      if (i === -1) into.versions.push(v);
-      else if (v.sharedOn >= into.versions[i].sharedOn) into.versions[i] = v;
+  for (const c of parts) {
+    const incomingTitles = titleCounts(c.lessons);
+    for (const l of c.lessons) {
+      const into = findSameLesson([...lessons.values()], l, incomingTitles) || { ...l, versions: [] };
+      if (!into.title && l.title) into.title = l.title;
+      for (const v of l.versions) {
+        const i = into.versions.findIndex(x => x.contributor.id === v.contributor.id);
+        if (i === -1) into.versions.push(v);
+        else if (v.sharedOn >= into.versions[i].sharedOn) into.versions[i] = v;
+      }
+      lessons.set(into.topic, into);
     }
-    lessons.set(l.topic, into);
   }
   const all = [...lessons.values()].sort((a, b) => (a.order || 0) - (b.order || 0));
   for (const l of all) l.versions.sort((a, b) => a.contributor.displayName.localeCompare(b.contributor.displayName));
@@ -72,6 +103,9 @@ function combineLibraryClasses(...list) {
 
 if (typeof validateContribution === "undefined" && typeof require !== "undefined") {
   var { validateContribution } = require("./share.js");
+}
+if (typeof looseCourseCode === "undefined" && typeof require !== "undefined") {
+  var { looseCourseCode } = require("./classes.js");
 }
 
 // The newest version of a lesson (when several classmates shared it).
@@ -134,9 +168,13 @@ function libraryClassToNotes(libClass, now = new Date().toISOString()) {
 // If you already have the class, only add what you're missing: lessons you have no notes for,
 // plus updates to library notes you added before. Your own notes are never doubled up.
 // myClassNotes: your notes for this class.
+// A lesson you filed under another topic still counts when its title matches (once on each side).
 function libraryNotesToAdd(libNotes, myClassNotes) {
-  const ownTopics = new Set(myClassNotes.filter(n => !n.fromLibrary).map(n => n.topic));
-  return libNotes.filter(n => !ownTopics.has(n.topic));
+  const own = myClassNotes.filter(n => !n.fromLibrary);
+  const ownTopics = new Set(own.map(n => n.topic));
+  const ownTitles = titleCounts(own), libTitles = titleCounts(libNotes);
+  const haveTitle = n => { const k = lessonTitleKey(n.title); return !!k && ownTitles.get(k) === 1 && libTitles.get(k) === 1; };
+  return libNotes.filter(n => !ownTopics.has(n.topic) && !haveTitle(n));
 }
 
-if (typeof module !== "undefined") module.exports = { libraryClassKey, buildLibrary, combineLibraryClasses, newestVersion, libraryLessonId, suggestFixUrl, SUGGEST_FIX_REMINDER, libraryClassToNotes, libraryNotesToAdd };
+if (typeof module !== "undefined") module.exports = { libraryClassKey, lessonTitleKey, titleCounts, findSameLesson, buildLibrary, combineLibraryClasses, newestVersion, libraryLessonId, suggestFixUrl, SUGGEST_FIX_REMINDER, libraryClassToNotes, libraryNotesToAdd };

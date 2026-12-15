@@ -19,6 +19,20 @@ function codeFromName(name) {
   return m ? m[1].replace(/\s/, "") : "";
 }
 
+// The course code in a class however a classmate typed it (14 Dec), for matching classes in the
+// shared library only: "BE101", "be101 intro", "BE-101 Intro", "BE 101: Intro" and
+// "Intro to Backend (BE101)" all give "BE101". Your own class ids still come from codeFromName.
+// The letters must be all capitals or all small, so "Week 10 notes" isn't taken for a code.
+function looseCourseCode(cls) {
+  const code = ((cls && cls.code) || "").replace(/[^A-Za-z0-9]/g, "");
+  if (/^[A-Za-z]{2,5}\d{2,4}$/.test(code)) return code.toUpperCase();
+  const name = (cls && cls.name) || "";
+  const CODE = "([A-Z]{2,5}|[a-z]{2,5})[\\s-]?(\\d{2,4})";
+  const m = name.match(new RegExp("^\\s*" + CODE + "(?![A-Za-z0-9])"))      // at the start
+         || name.match(new RegExp("[(\\[]\\s*" + CODE + "\\s*[)\\]]"));      // or in brackets
+  return m ? (m[1] + m[2]).toUpperCase() : "";
+}
+
 // A short id made from the code or the name: "be104", "motivation-psychology".
 // "taken" is the set of ids already used, so two classes never share one.
 function makeClassId(name, taken) {
@@ -122,4 +136,4 @@ function classStatus(notes, id, todayStr, picked = "") {
 }
 
 if (typeof module !== "undefined") module.exports = {
-  CLASS_COLORS, codeFromName, makeClassId, findClass, findOrMakeClass, attachClasses, migrateToV2, mergeClasses, renameClass, classStatus };
+  CLASS_COLORS, codeFromName, looseCourseCode, makeClassId, findClass, findOrMakeClass, attachClasses, migrateToV2, mergeClasses, renameClass, classStatus };
