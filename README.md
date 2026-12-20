@@ -20,6 +20,8 @@ Open the app's page (or download this repo and double-click `index.html`), then:
    Rough notes? Open one and click **✨ Make it nice**: copy the ready-made instruction into any AI, paste
    its answer back, and the note gets a tidy Refined version (your original never changes). A Week page does
    every lesson that week at once.
+   Math is laid out step by step: in a **MATH BREAKDOWN** section, each numbered piece gets its own box,
+   with its rule, a panel of worked steps (`Example:`, `Step 1:`, `Answer:`), your slip in amber and a tip in blue.
    Want to try it first? Load the files in `examples/`, a small made-up course.
 3. **Search** at the top (press **/**), or pick a class from the dropdown. Typos and plurals still find
    close matches. **Ask a question** ("why do I get a 405?") and the best lines from your notes show above
@@ -51,7 +53,7 @@ Open the app's page (or download this repo and double-click `index.html`), then:
 ## How it's built
 Plain HTML, CSS and JavaScript, with no server and no installs, in 3 layers:
 - `js/data/`: the only place notes are saved (IndexedDB, with checked data migrations)
-- `js/core/`: logic with no screen code (splitting, dates, search, classes, study mode, backups, sharing rules)
+- `js/core/`: logic with no screen code (splitting, dates, search, classes, study mode, backups, sharing rules, note layout)
 - `js/ui/`: the screen
 - `tools/check-contributions.js` + `.github/workflows/check-contributions.yml`: the safety check on every shared file
 - `tools/build-library.js` + `.github/workflows/pages.yml`: publishes the app and builds the library (class → lesson → versions)
