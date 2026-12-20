@@ -5,7 +5,7 @@
 //      so search, Ask my notes, the quiz and See also all work on it like on any refined note.
 // Your original text is never changed: the answer is saved beside it, as the "Refined" tab.
 
-const SECTION_NAMES = ["IN PLAIN WORDS", "KEY IDEAS", "CODE", "STEPS", "KEY POINTS", "CORRECTION"];
+const SECTION_NAMES = ["IN PLAIN WORDS", "KEY IDEAS", "MATH BREAKDOWN", "CODE BREAKDOWN", "CODE", "STEPS", "KEY POINTS", "CORRECTION"];
 const MUST_HAVE = "IN PLAIN WORDS";
 const ONE_OF = ["KEY POINTS", "KEY IDEAS"];   // at least one of these too
 
@@ -23,6 +23,16 @@ IN PLAIN WORDS
 
 KEY IDEAS
 1. One idea or term per line, numbered.
+
+MATH BREAKDOWN   (only if the notes work out math or numbers)
+1. Name of the idea
+   Rule: the rule in one short line
+   Example: the problem being worked
+   Step 1: one step per line
+   Step 2: the next step
+   Answer: the result
+   Your slip: a mistake from my notes, and the right answer (only if there was one)
+   Remember: a short way to remember it
 
 CODE   (only if the notes have code)
 \`\`\`python

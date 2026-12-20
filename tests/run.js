@@ -17,6 +17,7 @@ const { buildContribution } = require("../js/core/share.js");
 const { refinePrompt, checkRefined, splitAnswer, chunkNotes, pasteWarnings, aiImportPrompt, parseAiImport } = require("../js/core/refine.js");
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
+const { noteBlocks, lineKind, splitTitle } = require("../js/core/layout.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
 
 let passed = 0;
@@ -45,6 +46,66 @@ const NOW = new Date(2026, 10, 26);
     assert.deepEqual(r.map(c => c.id).sort(), ["c2", "c3"]);
   });
   check("drill: bad cards stay out", () => assert.equal(drillRound(cs, { c1: { bad: true } }, "2026-11-26").length, 4));
+}
+
+
+// ---------- the note layout: headings and boxed breakdown pieces ----------
+{
+  const note = [
+    "IN PLAIN WORDS", "Multiply the tops and the bottoms.", "",
+    "MATH BREAKDOWN (each piece, step by step)",
+    "1. Fraction × fraction: tops × tops, bottoms × bottoms",
+    "   Example: 1/3 × 1/6",
+    "   Step 1: top 1 × 1 = 1",
+    "   Step 2: bottom 3 × 6 = 18",
+    "   Answer: 1/18",
+    "   You got: 1/8, 2/9",
+    "   Your slip: 1/9 (you added the bottoms)",
+    "   Remember: times means multiply the bottoms too", "",
+    "2. Normalize:",
+    "   Rule: divide by the sum",
+    "   [3, 1] → total 4 → 0.75 and 0.25", "",
+    "KEY POINTS", "- 1. not an item outside a breakdown", "",
+    "CODE", "```python", "STEPS = 1", "```",
+  ].join("\n");
+  const b = noteBlocks(note);
+  check("layout: headings, text, items and code in order", () =>
+    assert.deepEqual(b.map(x => x.type), ["heading", "text", "heading", "item", "item", "heading", "text", "heading", "code"]));
+  check("layout: a breakdown item gets its title, rule and lines", () => {
+    const it = b[3];
+    assert.equal(it.number, 1); assert.equal(it.title, "Fraction × fraction"); assert.equal(it.rule, "tops × tops, bottoms × bottoms");
+    assert.deepEqual(it.lines.map(l => l.kind), ["example", "step", "step", "answer", "got", "slip", "remember"]);
+    assert.equal(it.lines[1].label, "Step 1"); assert.equal(it.lines[5].text, "1/9 (you added the bottoms)");
+  });
+  check("layout: a Rule: line fills the rule, a math line goes in the panel", () => {
+    const it = b[4];
+    assert.equal(it.title, "Normalize"); assert.equal(it.rule, "divide by the sum");
+    assert.deepEqual(it.lines.map(l => l.kind), ["math"]);
+  });
+  check("layout: code inside a fence is never read as a heading", () => assert.equal(b[8].code, "STEPS = 1"));
+  check("layout: numbered lines outside a breakdown stay plain text", () => assert.equal(b[6].text, "- 1. not an item outside a breakdown"));
+  check("layout: nothing is dropped", () => {
+    const words = note.replace(/```\w*/g, "").split(/\s+/).filter(Boolean);
+    const shown = JSON.stringify(b).toLowerCase();
+    for (const w of words) assert.ok(shown.includes(w.replace(/[\[\]]|[:.]$/g, "").toLowerCase()), w);
+  });
+  check("layout: a slip in the middle of a line is split out", () => {
+    const it = noteBlocks("MATH BREAKDOWN\n1. Add\n   2 + 2 = 4. Your slip: 5").find(x => x.type === "item");
+    assert.deepEqual(it.lines.map(l => [l.kind, l.text]), [["math", "2 + 2 = 4."], ["slip", "5"]]);
+  });
+  check("layout: a plain note is just text", () => assert.deepEqual(noteBlocks("hello\nworld"), [{ type: "text", text: "hello\nworld" }]));
+  check("layout: a title with a colon keeps it when the item has its own Rule: line", () => {
+    const it = noteBlocks("MATH BREAKDOWN\n1. Reading a vector: (x, y)\n   Rule: x first, then y").find(x => x.type === "item");
+    assert.equal(it.title, "Reading a vector: (x, y)"); assert.equal(it.rule, "x first, then y"); assert.equal(it.lines.length, 0);
+  });
+  check("layout: line kinds", () => {
+    assert.equal(lineKind("step 3: a").label, "Step 3");
+    assert.equal(lineKind("you got: x").kind, "got");
+    assert.equal(lineKind("just words").kind, "text");
+  });
+  check("layout: long first lines stay as the lead sentence", () =>
+    assert.equal(splitTitle("bayes_score(ticket, category) takes the category as an argument, not the real answer in the ticket").lead.length > 0, true));
+  check("refine prompt offers the math breakdown layout", () => assert.ok(refinePrompt([{ className: "MATH200", topic: "Fractions", title: "x", text: "1/2 × 1/4" }]).includes("MATH BREAKDOWN") && refinePrompt([{ className: "MATH200", topic: "Fractions", title: "x", text: "1/2 × 1/4" }]).includes("Step 1:")));
 }
 
 // ---------- make it nice (refine helper) ----------
