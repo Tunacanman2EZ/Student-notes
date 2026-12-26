@@ -76,7 +76,7 @@ function noteCard(note, { terms = [], snippet = "", where = null, open = false }
       const refined = which === "refined";
       body.innerHTML = "";
       if (refined) body.append(withCodeBoxes(note.refined));
-      else body.textContent = note.text;   // original: shown exactly as pasted
+      else body.textContent = tidyMath(note.text);   // original: your words; only math that was pasted twice is tidied (core/tidy.js)
       body.classList.toggle("refined", refined);
       for (const b of actions.querySelectorAll(".tab")) b.classList.toggle("active", b.dataset.which === which);
       highlightTerms(body, terms);

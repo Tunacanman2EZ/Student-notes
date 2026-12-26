@@ -18,6 +18,7 @@ const { refinePrompt, checkRefined, splitAnswer, chunkNotes, pasteWarnings, aiIm
 const { splitTopic, lessonLabel, isGradedReview, plainWords, studySummary, buildTree, progressOf } = require("../js/core/study.js");
 const { backupStatus, backupMessage } = require("../js/core/backup.js");
 const { noteBlocks, lineKind, splitTitle } = require("../js/core/layout.js");
+const { tidyMath } = require("../js/core/tidy.js");
 const { codeFromName, makeClassId, findClass, migrateToV2, renameClass, mergeClasses, classStatus } = require("../js/core/classes.js");
 
 let passed = 0;
@@ -821,6 +822,24 @@ check("a question word later in the sentence still counts as a question", () => 
   assert.ok(looksLikeQuestion("my page has no styling what do i check"));
   assert.ok(!looksLikeQuestion("left join missing rows"));
 });
+
+// ---------- tidying math that was pasted one symbol per line ----------
+{
+  const tidy = (...lines) => tidyMath(lines.join("\n"));
+  check("tidy: a broken-up fraction keeps its whole copy", () => assert.equal(tidy("That means", "1", "/", "4", "=", "3", "/", "12", "1/4=3/12", "So:"), "That means\n1/4=3/12\nSo:"));
+  check("tidy: a missing = sign and empty lines don't matter", () => assert.equal(tidy("4", "×", "3", "", "", "12", "4×3=12"), "4×3=12"));
+  check("tidy: words after the math are kept", () => assert.equal(tidy("5", "×", "100", "=", "500", "5×100=500 as a rough estimate"), "5×100=500 as a rough estimate"));
+  check("tidy: several in a row", () => assert.equal(tidy("5", "×", "7", "5×7", "5", "×", "7", "=", "35", "5×7=35"), "5×7\n5×7=35"));
+  check("tidy: powers come back when the math is true", () => assert.equal(tidy("3", "2", "+", "4", "2", "=", "25", "3", "2", "+4", "2", "=25"), "3²+4²=25"));
+  check("tidy: a lost root sign comes back", () => assert.equal(tidy("25", "=", "5", "25", "\u200b", "=5 ✅"), "√25=5 ✅"));
+  check("tidy: a power it can't be sure of stays as it was", () => { const t = "x\n2\n+\ny\n2\nx\n2\n+y\n2"; assert.equal(tidyMath(t), t); });
+  check("tidy: top, bottom, bottom, top is a fraction", () => assert.equal(tidy("Write", "3", "4", "4", "3", "as a percent"), "Write\n3/4\nas a percent"));
+  check("tidy: ordinary lists and short lines are left alone", () => { const t = "1\n2\n3\n4\n\nA.\n0 %\nB.\n5 %\n\n- milk\n- eggs\n12\n12 eggs"; assert.equal(tidyMath(t), t); });
+  check("tidy: code is never touched", () => { const t = "```\n1\n+\n2\n1+2\n```"; assert.equal(tidyMath(t), t); });
+  check("tidy: a different number is not the same math", () => { const t = "-\n5\n-50 coins"; assert.equal(tidyMath(t), t); });
+  check("tidy: running it twice changes nothing more", () => { const once = tidy("8", "+", "12", "=", "20", "8+12=20"); assert.equal(tidyMath(once), once); });
+  check("tidy: an empty note is fine", () => assert.equal(tidyMath(undefined), ""));
+}
 
 // ---------- result ----------
 console.log(`${passed} passed, ${failed.length} failed`);

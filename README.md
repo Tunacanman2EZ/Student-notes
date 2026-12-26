@@ -53,7 +53,7 @@ Open the app's page (or download this repo and double-click `index.html`), then:
 ## How it's built
 Plain HTML, CSS and JavaScript, with no server and no installs, in 3 layers:
 - `js/data/`: the only place notes are saved (IndexedDB, with checked data migrations)
-- `js/core/`: logic with no screen code (splitting, dates, search, classes, study mode, backups, sharing rules, note layout)
+- `js/core/`: logic with no screen code (splitting, dates, search, classes, study mode, backups, sharing rules, note layout, tidying pasted math)
 - `js/ui/`: the screen
 - `tools/check-contributions.js` + `.github/workflows/check-contributions.yml`: the safety check on every shared file
 - `tools/build-library.js` + `.github/workflows/pages.yml`: publishes the app and builds the library (class → lesson → versions)

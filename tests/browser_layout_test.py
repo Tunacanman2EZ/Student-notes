@@ -31,7 +31,7 @@ REFINED = "\n".join([
 ])
 note = {"id": "layout-1", "className": "MATH200: Fractions", "topic": "Unit 1 · Lesson 1", "title": "Multiplying fractions",
         "order": 1, "date": "2026-12-01", "dateEnd": "2026-12-08", "link": None, "addedOn": "2026-12-01T00:00:00Z",
-        "text": "my lesson notes about fractions", "refined": REFINED}
+        "text": "my lesson notes about fractions\nThat means\n1\n/\n4\n=\n3\n/\n12\n1/4=3/12", "refined": REFINED}
 tmp = pathlib.Path(tempfile.mkdtemp()) / "layout.json"
 tmp.write_text(json.dumps({"app": "notes-vault", "version": 1, "notes": [note]}))
 
@@ -64,6 +64,10 @@ with sync_playwright() as p:
     ok("search highlights words inside the boxes", n.locator('.note-item mark').count() >= 2, n.locator('.note-item mark').count())
     n.locator('.tab', has_text="Original").click(); pg.wait_for_timeout(200)
     ok("the Original tab shows the exact text, no boxes", n.locator('.note-item').count() == 0 and "my lesson notes about fractions" in n.locator('.note-text').inner_text())
+    shown = n.locator('.note-text').inner_text()
+    ok("math pasted twice shows once", shown.count("1/4=3/12") == 1 and "\n/\n" not in shown, shown)
+    saved = pg.evaluate("App.notes[0].text")
+    ok("the note's own text still has every pasted line", saved == note["text"], saved)
     ok("no page errors", not errs, errs)
     b.close()
 
