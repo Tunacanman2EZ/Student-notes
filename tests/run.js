@@ -259,6 +259,18 @@ check("refined version and new dates are added", () => {
   assert.equal(list[0].refined, "R");
   assert.equal(list[0].date, "2026-02-02");
 });
+check("a corrected label updates the note, no second copy", () => {
+  const list = [{ ...mine()[0], sticky: "mine" }];
+  const r = mergeNotes(list, [{ ...mine()[0], topic: "Unit 1 · Lesson 1" }]);
+  assert.deepEqual(r, { added: 0, updated: 1, same: 0 });
+  assert.equal(list[0].topic, "Unit 1 · Lesson 1");
+  assert.equal(list[0].sticky, "mine");
+});
+check("the same words under another label and id stay a separate note", () => {
+  const list = mine();
+  assert.equal(mergeNotes(list, [{ ...mine()[0], id: "b", topic: "Lesson 2" }]).added, 1);
+  assert.equal(list[0].topic, "Lesson 1");
+});
 check("your original words never change", () => {
   const list = mine();
   mergeNotes(list, [{ ...mine()[0], text: "different words" }], i => `new${i}`);
