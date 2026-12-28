@@ -266,6 +266,16 @@ check("a corrected label updates the note, no second copy", () => {
   assert.equal(list[0].topic, "Unit 1 · Lesson 1");
   assert.equal(list[0].sticky, "mine");
 });
+check("a unit number is added even when the ids differ, and an older file never removes it", () => {
+  const plain = { ...mine()[0], topic: "Python basics · Lesson 1" };
+  const unit = { ...plain, id: "z", topic: "Unit 1: Python basics · Lesson 1" };
+  const list = [plain];
+  assert.deepEqual(mergeNotes(list, [unit]), { added: 0, updated: 1, same: 0 });
+  assert.equal(list[0].topic, unit.topic);
+  assert.equal(list[0].id, "a");
+  assert.deepEqual(mergeNotes(list, [{ ...plain, topic: "Python basics · Lesson 1" }]), { added: 0, updated: 0, same: 1 });
+  assert.equal(list[0].topic, unit.topic);
+});
 check("the same words under another label and id stay a separate note", () => {
   const list = mine();
   assert.equal(mergeNotes(list, [{ ...mine()[0], id: "b", topic: "Lesson 2" }]).added, 1);
