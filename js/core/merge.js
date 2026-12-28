@@ -1,6 +1,7 @@
 // Notes Vault: LOGIC LAYER, loading a notes file into the notes you already have
 // Loading a file MERGES it in. It never deletes anything.
 // - Same class + topic + same original text already here? Just add the refined version, title and dates.
+// - Same words but a corrected label (like an added unit number)? The label is updated, no second copy.
 // - Anything else is added as a new note.
 // Your original words are never changed: "text" is only ever copied in, never edited.
 
@@ -11,6 +12,9 @@ function readNotesFile(fileText) {
   if (!Array.isArray(incoming)) throw new Error("No notes in this file");
   return incoming;
 }
+
+// "Unit 1: Python basics · Lesson 2" → "Python basics · Lesson 2"
+const withoutUnit = topic => (topic || "").replace(/^Unit \d+: /, "");
 
 // Changes "existing" in place and reports what happened.
 // makeId is passed in so tests can give fixed ids.
@@ -28,9 +32,15 @@ function mergeNotes(existing, incoming, makeId = i => `${Date.now()}-${i}`, clas
     // A lesson from the Library keeps its id ("lib-..."), so a newer version updates it in place
     // instead of arriving as a second copy. Your sticky note, checkmark and quiz progress stay with it.
     const libMatch = n.fromLibrary && n.id ? existing.find(x => x.fromLibrary && x.id === n.id) : null;
-    const match = libMatch || existing.find(x => (classes ? x.classId === n.classId : x.className === n.className) && x.topic === n.topic && x.text === n.text);
+    const sameWords = x => (classes ? x.classId === n.classId : x.className === n.className) && x.text === n.text;
+    const byTopic = libMatch || existing.find(x => sameWords(x) && x.topic === n.topic);
+    // The same note (same words, and the same id or the same label without its unit number) under a
+    // corrected label: relabel it instead of adding a copy. An older file never takes the unit number away.
+    const relabel = byTopic || !n.id || !n.topic ? null : existing.find(x => sameWords(x) && (x.id === n.id || withoutUnit(x.topic) === withoutUnit(n.topic)));
+    const match = byTopic || relabel;
     if (match) {
       let changed = false;
+      if (relabel && n.topic !== withoutUnit(relabel.topic)) { match.topic = n.topic; changed = true; }
       if (libMatch) {   // the Library's words, not yours: the newer shared version replaces them
         if (n.text && n.text !== match.text) { match.text = n.text; changed = true; }
         if (n.fromLibrary.sharedOn && JSON.stringify(n.fromLibrary) !== JSON.stringify(match.fromLibrary)) { match.fromLibrary = n.fromLibrary; changed = true; }
